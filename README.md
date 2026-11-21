@@ -161,6 +161,16 @@ DB_PASSWORD=你的密码 mvn spring-boot:run
 - 指标口径互相自洽：各指标异常率（收缩压 19.7% / 血糖 15.8% / 舒张压 13.6% / 体重 11.7% / 心率 11.0% / 血氧 6.9%）与「异常人群占比 24.2%」满足 异常人群 < 各指标之和；平均响应时长、5 分钟达标率、满意度在驾驶舱与各专题页取同一口径。
 - `src/api/mock/` 保留未删，随时可切回离线模式。
 
+## 插画与图标流水线
+
+```bash
+node scripts/optimize-illustrations.mjs   # 抠图结果 → 裁切缩放 → 输出 WebP + PNG
+```
+
+- 源图由 AI 生成 1024×1024 PNG，再经内置图像处理技能 `buddy-image-processing` 的 `matting` 去背景。
+- `scripts/.pyshim/requests.py` 是该技能在离线机器上的 `requests` 兼容层（pip 无法联网安装依赖）。
+- 交付规格、适用页面与图标规范见 `docs/视觉规范-插画与图标.md`。
+
 ## 验收脚本
 
 ```bash
@@ -189,5 +199,6 @@ DEMO_PASSWORD=你的演示账号口令 node scripts/reconcile-archive.mjs
 
 - **按需引入 ECharts**：只注册用到的图表与组件（bar/line/pie/scatter/radar/heatmap/gauge/boxplot/funnel + grid/tooltip/legend/title/graphic/visualMap/markLine），并自定义 `care` 主题统一视觉。
 - **响应式隔离**：`useChart` 中用 `toPlain()` 深拷贝剥离 Vue 响应式代理后再传给 ECharts，避免 ECharts 回写 option 触发 Vue watch 造成重复渲染。
+- **视觉统一**：图标只有一套（`src/components/AppIcon.vue`），插画遵循 `docs/视觉规范-插画与图标.md`（只在登录主视觉、空态与完成态出现，数据面板不常驻插画）。
 - **尺寸自适应**：`ResizeObserver` + `window.resize` 双通道监听，150ms 防抖合并高频事件。ECharts 5 的 `resize()` 内部在按需引入场景下偶发出现 `seriesModel.coordinateSystem` 未就绪（表现为 `Cannot read properties of undefined (reading 'type')`，热力图连带 `Heatmap must use with visualMap`），因此对 `resize()` 做了异常兜底：捕获后以 `notMerge` 方式重建模型（等价于首次挂载流程），仍失败则销毁重建实例，确保画布尺寸与图表内容始终正确。
 - **视觉规范**：主色 `#3a6ff0`、辅色 `#12b0a4` / `#f2a63b` / `#e5544b`，风险等级与涨跌色遵循国内财务惯例（涨红跌绿），全部收敛在 `src/styles/variables.scss` 与 `src/utils/chartOptions.js`。

@@ -1,5 +1,12 @@
 <template>
   <div class="page">
+    <section class="admin-hero">
+      <div class="admin-hero__text">
+        <h2 class="admin-hero__title">审计留痕与账号治理</h2>
+        <p class="admin-hero__desc">登录、退出、查看档案详情、导出、升级与账号操作都会写入只追加不修改的审计日志；账号可随时停用或重置口令。</p>
+      </div>
+      <ArtImage :webp="adminAuditWebp" :png="adminAuditPng" alt="" :width="331" :height="420" :size="152" />
+    </section>
     <PanelBox title="系统管理" sub="审计留痕与账号治理">
       <template #extra>
         <el-button size="small" @click="refreshAll">刷新</el-button>
@@ -38,6 +45,9 @@
 
         <el-tab-pane v-if="isPlatformAdmin" label="账号管理" name="users">
           <el-table :data="users" size="small" height="480" v-loading="userLoading">
+            <template #empty>
+              <EmptyArt :webp="staffRosterWebp" :png="staffRosterPng" description="还没有可管理的账号" />
+            </template>
             <el-table-column prop="username" label="账号" width="130" />
             <el-table-column prop="displayName" label="姓名" width="130" />
             <el-table-column label="岗位" width="150">
@@ -81,6 +91,12 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import PanelBox from '@/components/PanelBox.vue'
+import ArtImage from '@/components/ArtImage.vue'
+import EmptyArt from '@/components/EmptyArt.vue'
+import adminAuditWebp from '@/assets/illustrations/admin-audit.webp'
+import adminAuditPng from '@/assets/illustrations/admin-audit.png'
+import staffRosterWebp from '@/assets/illustrations/staff-roster.webp'
+import staffRosterPng from '@/assets/illustrations/staff-roster.png'
 import { getAuditList } from '@/api/modules/audit'
 import { getUsers, setUserEnabled, resetUserPassword } from '@/api/modules/admin'
 import { ElMessage } from 'element-plus'
@@ -182,6 +198,25 @@ onMounted(() => {
 </script>
 
 <style lang="scss" scoped>
+.admin-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 14px;
+  padding: 14px 20px;
+  border: 1px solid $border;
+  border-radius: $radius;
+  background: linear-gradient(120deg, rgba(58, 111, 240, .06), rgba(18, 176, 164, .06)), $panel;
+}
+
+.admin-hero__title { margin: 0; font-size: 16px; color: $text-1; }
+.admin-hero__desc { margin: 6px 0 0; max-width: 62ch; font-size: 12.5px; line-height: 1.7; color: $text-3; }
+
+@media (max-width: 760px) {
+  .admin-hero { flex-direction: column; align-items: flex-start; }
+}
+
 .filters {
   display: flex;
   flex-wrap: wrap;

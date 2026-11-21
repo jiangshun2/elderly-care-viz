@@ -77,7 +77,10 @@
               </template>
             </el-table-column>
             <el-table-column prop="lastCheck" label="最近随访" width="106" />
-          </el-table>
+                      <template #empty>
+              <EmptyArt :webp="elderArchiveWebp" :png="elderArchivePng" description="没有匹配的老人档案" />
+            </template>
+</el-table>
         </PanelBox>
       </div>
     </section>
@@ -85,6 +88,9 @@
 </template>
 
 <script setup>
+import EmptyArt from '@/components/EmptyArt.vue'
+import elderArchiveWebp from '@/assets/illustrations/elder-archive.webp'
+import elderArchivePng from '@/assets/illustrations/elder-archive.png'
 import { ref, computed, onMounted, watch } from 'vue'
 import StatCard from '@/components/StatCard.vue'
 import PanelBox from '@/components/PanelBox.vue'
@@ -245,7 +251,8 @@ const filteredElders = computed(() => {
   let list = elderList.value.list || []
   if (communityFilter.value) list = list.filter((i) => i.community === communityFilter.value)
   const k = keyword.value.trim()
-  if (k) list = list.filter((i) => i.name.includes(k) || i.address.includes(k))
+  // 住址等字段对部分岗位是隐藏的，搜索时必须做空值兜底，否则会抛 undefined.includes
+  if (k) list = list.filter((i) => String(i.name || '').includes(k) || String(i.address || '').includes(k))
   return list
 })
 </script>

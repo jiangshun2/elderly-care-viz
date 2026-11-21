@@ -137,7 +137,10 @@
                 </el-dropdown>
               </template>
             </el-table-column>
-          </el-table>
+                      <template #empty>
+              <EmptyArt :webp="homeServiceWebp" :png="homeServicePng" description="当前筛选条件下没有服务工单" />
+            </template>
+</el-table>
         </PanelBox>
       </div>
     </section>
@@ -170,6 +173,9 @@
 </template>
 
 <script setup>
+import EmptyArt from '@/components/EmptyArt.vue'
+import homeServiceWebp from '@/assets/illustrations/home-service.webp'
+import homeServicePng from '@/assets/illustrations/home-service.png'
 import { ref, computed, onMounted, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import StatCard from '@/components/StatCard.vue'

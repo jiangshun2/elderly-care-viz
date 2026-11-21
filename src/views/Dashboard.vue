@@ -117,7 +117,10 @@
               </template>
             </el-table-column>
             <el-table-column prop="lastCheck" label="最近随访" width="120" />
-          </el-table>
+                      <template #empty>
+              <EmptyArt :webp="communitySafeWebp" :png="communitySafePng" description="当前范围内没有高风险老人" />
+            </template>
+</el-table>
         </PanelBox>
       </div>
     </section>
@@ -125,6 +128,9 @@
 </template>
 
 <script setup>
+import EmptyArt from '@/components/EmptyArt.vue'
+import communitySafeWebp from '@/assets/illustrations/community-safe.webp'
+import communitySafePng from '@/assets/illustrations/community-safe.png'
 import { ref, computed, onMounted, watch } from 'vue'
 import StatCard from '@/components/StatCard.vue'
 import PanelBox from '@/components/PanelBox.vue'

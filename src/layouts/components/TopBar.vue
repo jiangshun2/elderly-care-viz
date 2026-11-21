@@ -1,7 +1,7 @@
 <template>
   <header class="top">
     <div class="top__left">
-      <button class="top__toggle" @click="store.toggleCollapse()" title="折叠菜单">
+      <button class="top__toggle" @click="store.toggleCollapse()" title="折叠菜单" aria-label="折叠或展开侧边导航">
         <AppIcon name="menu" :size="19" />
       </button>
       <div class="top__crumb">
@@ -46,7 +46,7 @@
       </div>
 
       <!-- 刷新 -->
-      <button class="top__btn" title="刷新数据" @click="emit('refresh')">
+      <button class="top__btn" title="刷新数据" aria-label="刷新当前页面数据" @click="emit('refresh')">
         <AppIcon name="refresh" :size="17" />
       </button>
 

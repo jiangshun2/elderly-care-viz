@@ -98,7 +98,10 @@
                 <el-button link @click="showFollowupHistory(row)">记录</el-button>
               </template>
             </el-table-column>
-          </el-table>
+                      <template #empty>
+              <EmptyArt :webp="healthCareWebp" :png="healthCarePng" description="当前范围内暂无异常指标记录" />
+            </template>
+</el-table>
         </PanelBox>
       </div>
     </section>
@@ -118,6 +121,9 @@
 </template>
 
 <script setup>
+import EmptyArt from '@/components/EmptyArt.vue'
+import healthCareWebp from '@/assets/illustrations/health-care.webp'
+import healthCarePng from '@/assets/illustrations/health-care.png'
 import { ref, computed, onMounted, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import StatCard from '@/components/StatCard.vue'
@@ -479,7 +485,7 @@ const filteredAbnormal = computed(() => {
   const list = abnormal.value.list || []
   const k = keyword.value.trim()
   if (!k) return list
-  return list.filter((i) => i.name.includes(k) || i.community.includes(k))
+  return list.filter((i) => String(i.name || '').includes(k) || String(i.community || '').includes(k))
 })
 </script>
 

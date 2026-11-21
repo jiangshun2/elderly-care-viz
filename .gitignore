@@ -20,3 +20,6 @@ pnpm-debug.log*
 server/target/
 *.class
 server/db/data.sql
+
+# 插画原始文件与抠图中间产物（只保留交付用的 webp/png）
+src/assets/illustrations/raw/

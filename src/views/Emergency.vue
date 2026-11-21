@@ -60,6 +60,13 @@
     <!-- ===== 实时事件 ===== -->
     <section class="grid-12">
       <div class="col-12">
+        <div v-if="overview.pending === 0" class="event-calm">
+          <ArtImage :webp="communitySafeWebp" :png="communitySafePng" alt="" :width="420" :height="398" :size="96" />
+          <div>
+            <strong>当前没有待处置的紧急事件</strong>
+            <span>所有告警都已受理并完成处置，可继续查看历史台账与月度分布。</span>
+          </div>
+        </div>
         <PanelBox title="紧急事件实时处置台账" :sub="`累计 ${eventList.total || 0} 件${eventList.overdueCount ? `，超时 ${eventList.overdueCount} 件` : ''}`" flush>
           <PanelLoadStatus :state="panels.events" @retry="loadPanel('events')" />
           <template #extra>
@@ -104,7 +111,10 @@
                 <el-button link @click="openEventHistory(row)">记录</el-button>
               </template>
             </el-table-column>
-          </el-table>
+                      <template #empty>
+              <EmptyArt :webp="emergencyResponseWebp" :png="emergencyResponsePng" description="当前范围内暂无紧急事件" />
+            </template>
+</el-table>
         </PanelBox>
       </div>
     </section>
@@ -197,6 +207,12 @@
 </template>
 
 <script setup>
+import EmptyArt from '@/components/EmptyArt.vue'
+import ArtImage from '@/components/ArtImage.vue'
+import emergencyResponseWebp from '@/assets/illustrations/emergency-response.webp'
+import communitySafeWebp from '@/assets/illustrations/community-safe.webp'
+import communitySafePng from '@/assets/illustrations/community-safe.png'
+import emergencyResponsePng from '@/assets/illustrations/emergency-response.png'
 import { ref, computed, onMounted, watch } from 'vue'
 import StatCard from '@/components/StatCard.vue'
 import PanelBox from '@/components/PanelBox.vue'

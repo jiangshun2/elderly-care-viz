@@ -95,7 +95,10 @@
                 <span class="state" :class="row.status === '在岗' ? 'is-on' : 'is-off'">{{ row.status }}</span>
               </template>
             </el-table-column>
-          </el-table>
+                      <template #empty>
+              <EmptyArt :webp="staffRosterWebp" :png="staffRosterPng" description="当前范围内暂无服务人员" />
+            </template>
+</el-table>
         </PanelBox>
       </div>
     </section>
@@ -103,6 +106,9 @@
 </template>
 
 <script setup>
+import EmptyArt from '@/components/EmptyArt.vue'
+import staffRosterWebp from '@/assets/illustrations/staff-roster.webp'
+import staffRosterPng from '@/assets/illustrations/staff-roster.png'
 import { ref, computed, onMounted, watch } from 'vue'
 import StatCard from '@/components/StatCard.vue'
 import PanelBox from '@/components/PanelBox.vue'
@@ -369,7 +375,7 @@ const filteredStaff = computed(() => {
   const list = staffList.value.list || []
   const k = keyword.value.trim()
   if (!k) return list
-  return list.filter((i) => i.name.includes(k) || i.role.includes(k) || i.community.includes(k))
+  return list.filter((i) => String(i.name || '').includes(k) || String(i.role || '').includes(k) || String(i.community || '').includes(k))
 })
 </script>
 
