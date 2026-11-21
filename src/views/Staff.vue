@@ -1,5 +1,6 @@
 <template>
   <div class="page">
+    <PanelLoadStatus :state="panels.overview" @retry="loadPanel('overview')" />
     <!-- ===== 指标卡 ===== -->
     <section class="grid-12">
       <div class="col-3" v-for="k in cards" :key="k.label">
@@ -22,12 +23,14 @@
               <span><i style="background:#12b0a4"></i>需求覆盖率</span>
             </div>
           </template>
-          <ChartBox :option="distOption" height="306px" />
+          <PanelLoadStatus :state="panels.distribution" :show-error="false" />
+          <ChartBox :option="distOption" height="306px" :loading="panels.distribution?.loading" :error="panels.distribution?.error" @retry="loadPanel('distribution')" />
         </PanelBox>
       </div>
       <div class="col-4">
         <PanelBox title="服务人员岗位构成" :sub="`当前在岗 ${overview.onDuty || 0} 人`">
-          <ChartBox :option="roleOption" height="306px" />
+          <PanelLoadStatus :state="panels.distribution" :show-error="false" />
+          <ChartBox :option="roleOption" height="306px" :loading="panels.distribution?.loading" :error="panels.distribution?.error" @retry="loadPanel('distribution')" />
         </PanelBox>
       </div>
     </section>
@@ -43,17 +46,20 @@
               <span><i style="background:#e5544b"></i>&gt;15分钟</span>
             </div>
           </template>
-          <ChartBox :option="boxOption" height="306px" />
+          <PanelLoadStatus :state="panels.response" :show-error="false" />
+          <ChartBox :option="boxOption" height="306px" :loading="panels.response?.loading" :error="panels.response?.error" @retry="loadPanel('response')" />
         </PanelBox>
       </div>
       <div class="col-4">
         <PanelBox title="人员负荷与满意度关系" sub="气泡大小=服务单量">
-          <ChartBox :option="loadOption" height="306px" />
+          <PanelLoadStatus :state="panels.load" :show-error="false" />
+          <ChartBox :option="loadOption" height="306px" :loading="panels.load?.loading" :error="panels.load?.error" @retry="loadPanel('load')" />
         </PanelBox>
       </div>
       <div class="col-3">
         <PanelBox title="岗位技能雷达" sub="多维能力评估">
-          <ChartBox :option="radarOption" height="306px" />
+          <PanelLoadStatus :state="panels.skills" :show-error="false" />
+          <ChartBox :option="radarOption" height="306px" :loading="panels.skills?.loading" :error="panels.skills?.error" @retry="loadPanel('skills')" />
         </PanelBox>
       </div>
     </section>
@@ -62,6 +68,7 @@
     <section class="grid-12">
       <div class="col-12">
         <PanelBox title="服务人员档案" :sub="`共 ${staffList.total || 0} 人`" flush>
+          <PanelLoadStatus :state="panels.staff" @retry="loadPanel('staff')" />
           <template #extra>
             <el-input v-model="keyword" size="small" placeholder="搜索姓名 / 岗位 / 社区" clearable style="width: 210px" />
           </template>
@@ -100,6 +107,8 @@ import { ref, computed, onMounted, watch } from 'vue'
 import StatCard from '@/components/StatCard.vue'
 import PanelBox from '@/components/PanelBox.vue'
 import ChartBox from '@/components/ChartBox.vue'
+import PanelLoadStatus from '@/components/PanelLoadStatus.vue'
+import { usePanelLoads } from '@/composables/usePanelLoads'
 import {
   getStaffOverview,
   getDistribution,
@@ -112,6 +121,7 @@ import { useAppStore } from '@/stores/app'
 import { grad, hexToRgba, grid, tip, donutBase, centerTitle } from '@/utils/chartOptions'
 
 const store = useAppStore()
+const { panels, run: runPanel } = usePanelLoads()
 
 const overview = ref({})
 const distribution = ref({})
@@ -121,21 +131,22 @@ const skill = ref({})
 const staffList = ref({ total: 0, list: [] })
 const keyword = ref('')
 
-async function loadData() {
-  const [o, d, rt, ls, sk, sl] = await Promise.all([
-    getStaffOverview(),
-    getDistribution(),
-    getResponseTime(),
-    getLoadSatisfaction(),
-    getSkillRadar(),
-    getStaffList({ size: 60 })
-  ])
-  overview.value = o
-  distribution.value = d
-  respTime.value = rt
-  loadSat.value = ls
-  skill.value = sk
-  staffList.value = sl
+const panelLoaders = {
+  overview: () => [getStaffOverview(), (value) => { overview.value = value }],
+  distribution: () => [getDistribution(), (value) => { distribution.value = value }],
+  response: () => [getResponseTime(), (value) => { respTime.value = value }],
+  load: () => [getLoadSatisfaction(), (value) => { loadSat.value = value }],
+  skills: () => [getSkillRadar(), (value) => { skill.value = value }],
+  staff: () => [getStaffList({ size: 60 }), (value) => { staffList.value = value }]
+}
+
+function loadPanel(key) {
+  const [request, apply] = panelLoaders[key]()
+  return runPanel(key, () => request, apply)
+}
+
+function loadData() {
+  return Promise.all(Object.keys(panelLoaders).map(loadPanel))
 }
 
 onMounted(loadData)
@@ -146,10 +157,10 @@ const cards = computed(() => {
   const o = overview.value
   if (!o.total) return []
   return [
-    { label: '服务人员总数', value: o.total, unit: '人', icon: 'staff', tone: 'primary', tip: '覆盖 12 个社区', foot: `覆盖 12 个社区`, footColor: '#3a6ff0' },
+    { label: '服务人员总数', value: o.total, unit: '人', icon: 'staff', tone: 'primary', tip: '当前筛选范围内的服务人员', foot: `人均日均 ${o.avgOrdersPerDay} 单`, footColor: '#3a6ff0' },
     { label: '当前在岗', value: o.onDuty, unit: '人', icon: 'chart', tone: 'teal', tip: '实时在岗人数', foot: `在岗率 ${Math.round((o.onDuty / o.total) * 100)}%`, footColor: '#12b0a4' },
-    { label: '平均响应时长', value: o.avgResponse, unit: '分钟', icon: 'clock', tone: 'amber', tip: '从告警到到达现场', foot: '5 分钟达标 96.2%', footColor: '#28a86b' },
-    { label: '平均服务半径', value: o.avgRadius, unit: '米', icon: 'service', tone: 'purple', tip: '救援人员到老人的平均距离', foot: '半径覆盖率 96.2%', footColor: '#7a5bf0' }
+    { label: '平均响应时长', value: o.avgResponse, unit: '分钟', icon: 'clock', tone: 'amber', tip: '从告警到到达现场', foot: `5 分钟达标 ${o.reachRate}%`, footColor: '#28a86b' },
+    { label: '平均服务半径', value: o.avgRadius, unit: '米', icon: 'service', tone: 'purple', tip: '救援人员到老人的平均距离', foot: `平均满意度 ${o.avgSatisfaction} 分`, footColor: '#7a5bf0' }
   ]
 })
 

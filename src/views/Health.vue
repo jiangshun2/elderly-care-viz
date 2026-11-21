@@ -1,5 +1,6 @@
 <template>
   <div class="page">
+    <PanelLoadStatus :state="panels.summary" @retry="loadPanel('summary')" />
     <!-- ===== 指标卡 ===== -->
     <section class="grid-12">
       <div class="col-3" v-for="k in cards" :key="k.label">
@@ -21,12 +22,14 @@
               <el-radio-button label="count">异常人数</el-radio-button>
             </el-radio-group>
           </template>
-          <ChartBox :option="trendOption" height="310px" />
+          <PanelLoadStatus :state="panels.trend" :show-error="false" />
+          <ChartBox :option="trendOption" height="310px" :loading="panels.trend?.loading" :error="panels.trend?.error" @retry="loadPanel('trend')" />
         </PanelBox>
       </div>
       <div class="col-4">
         <PanelBox title="慢病患病构成" :sub="`合并两种及以上慢病 ${chronic.multiChronic || 0} 人`">
-          <ChartBox :option="chronicOption" height="310px" />
+          <PanelLoadStatus :state="panels.chronic" :show-error="false" />
+          <ChartBox :option="chronicOption" height="310px" :loading="panels.chronic?.loading" :error="panels.chronic?.error" @retry="loadPanel('chronic')" />
         </PanelBox>
       </div>
     </section>
@@ -35,17 +38,20 @@
     <section class="grid-12">
       <div class="col-4">
         <PanelBox title="各年龄段健康画像" sub="人数与异常率">
-          <ChartBox :option="ageOption" height="300px" />
+          <PanelLoadStatus :state="panels.age" :show-error="false" />
+          <ChartBox :option="ageOption" height="300px" :loading="panels.age?.loading" :error="panels.age?.error" @retry="loadPanel('age')" />
         </PanelBox>
       </div>
       <div class="col-4">
         <PanelBox title="年龄段健康维度雷达" sub="归一化对比">
-          <ChartBox :option="radarOption" height="300px" />
+          <PanelLoadStatus :state="panels.age" :show-error="false" />
+          <ChartBox :option="radarOption" height="300px" :loading="panels.age?.loading" :error="panels.age?.error" @retry="loadPanel('age')" />
         </PanelBox>
       </div>
       <div class="col-4">
         <PanelBox title="各社区指标异常率排行" sub="按风险高低排序">
-          <ChartBox :option="communityOption" height="300px" />
+          <PanelLoadStatus :state="panels.compare" :show-error="false" />
+          <ChartBox :option="communityOption" height="300px" :loading="panels.compare?.loading" :error="panels.compare?.error" @retry="loadPanel('compare')" />
         </PanelBox>
       </div>
     </section>
@@ -54,11 +60,13 @@
     <section class="grid-12">
       <div class="col-5">
         <PanelBox title="社区健康负担 vs 干预覆盖" sub="气泡大小=高危人数">
-          <ChartBox :option="scatterOption" height="320px" />
+          <PanelLoadStatus :state="panels.compare" :show-error="false" />
+          <ChartBox :option="scatterOption" height="320px" :loading="panels.compare?.loading" :error="panels.compare?.error" @retry="loadPanel('compare')" />
         </PanelBox>
       </div>
       <div class="col-7">
         <PanelBox title="异常指标明细" sub="实时监测告警" flush>
+          <PanelLoadStatus :state="panels.abnormal" @retry="loadPanel('abnormal')" />
           <template #extra>
             <el-input
               v-model="keyword"
@@ -83,30 +91,53 @@
             </el-table-column>
             <el-table-column prop="device" label="采集设备" width="106" />
             <el-table-column prop="time" label="触发时间" min-width="132" />
+            <el-table-column prop="followupStatus" label="随访状态" width="118" />
+            <el-table-column label="操作" width="140" fixed="right">
+              <template #default="{ row }">
+                <el-button link type="primary" @click="openFollowup(row)">处理</el-button>
+                <el-button link @click="showFollowupHistory(row)">记录</el-button>
+              </template>
+            </el-table-column>
           </el-table>
         </PanelBox>
       </div>
     </section>
+    <el-dialog v-model="followupDialog" title="健康异常随访" width="520px">
+      <div v-if="activeAbnormal" class="followup-context">{{ activeAbnormal.name }} · {{ activeAbnormal.indicator }} {{ activeAbnormal.value }} · 当前状态：{{ activeAbnormal.followupStatus }}</div>
+      <el-form label-width="100px">
+        <el-form-item label="处理动作"><el-select v-model="followupForm.action" placeholder="选择当前可执行动作" style="width:100%"><el-option v-for="item in availableActions" :key="item.value" :label="item.label" :value="item.value" /></el-select></el-form-item>
+        <el-form-item v-if="followupForm.action === 'CONTACT'" label="联系对象"><el-select v-model="followupForm.contactTarget" style="width:100%"><el-option v-for="item in ['本人','家属','监护人','其他']" :key="item" :label="item" :value="item" /></el-select></el-form-item>
+        <el-form-item v-if="followupForm.action === 'REFER'" label="转介去向"><el-input v-model="followupForm.referralTo" placeholder="如社区卫生服务中心" /></el-form-item>
+        <el-form-item v-if="followupForm.action === 'OBSERVE'" label="下次随访"><el-date-picker v-model="followupForm.nextFollowupDate" type="date" value-format="YYYY-MM-DD" :disabled-date="(d) => d < new Date(new Date().setHours(0,0,0,0))" style="width:100%" /></el-form-item>
+        <el-form-item label="处理说明"><el-input v-model="followupForm.note" type="textarea" :rows="3" maxlength="500" show-word-limit placeholder="记录核实结果、联系情况或后续安排（4–500字）" /></el-form-item>
+      </el-form>
+      <template #footer><el-button @click="followupDialog = false">取消</el-button><el-button type="primary" :disabled="!followupForm.action" @click="submitFollowup">提交</el-button></template>
+    </el-dialog>
+    <el-drawer v-model="historyVisible" title="随访处理记录" size="460px"><el-empty v-if="!followupHistory.length" description="暂无操作记录"/><el-timeline v-else><el-timeline-item v-for="(item,index) in followupHistory" :key="index" :timestamp="item.time"><strong>{{ item.fromStatus }} → {{ item.toStatus }}</strong><p>{{ item.note }}</p><small>{{ item.actor }}<span v-if="item.contactTarget"> · 联系{{ item.contactTarget }}</span><span v-if="item.referralTo"> · 转介至{{ item.referralTo }}</span><span v-if="item.nextFollowupDate"> · 下次随访 {{ item.nextFollowupDate }}</span></small></el-timeline-item></el-timeline></el-drawer>
   </div>
 </template>
 
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
+import { ElMessage } from 'element-plus'
 import StatCard from '@/components/StatCard.vue'
 import PanelBox from '@/components/PanelBox.vue'
 import ChartBox from '@/components/ChartBox.vue'
+import PanelLoadStatus from '@/components/PanelLoadStatus.vue'
+import { usePanelLoads } from '@/composables/usePanelLoads'
 import {
   getHealthSummary,
   getIndicatorTrend,
   getAgeProfile,
   getChronicDisease,
   getCommunityCompare,
-  getAbnormalList
+  getAbnormalList, applyAbnormalFollowup, getAbnormalFollowupHistory
 } from '@/api/modules/health'
 import { useAppStore } from '@/stores/app'
 import { grad, hexToRgba, grid, tip, donutBase, centerTitle } from '@/utils/chartOptions'
 
 const store = useAppStore()
+const { panels, run: runPanel } = usePanelLoads()
 
 const summary = ref({})
 const trend = ref({})
@@ -117,36 +148,72 @@ const abnormal = ref({ total: 0, list: [] })
 
 const trendMode = ref('rate')
 const keyword = ref('')
+const followupDialog = ref(false)
+const historyVisible = ref(false)
+const activeAbnormal = ref(null)
+const followupHistory = ref([])
+const followupForm = ref({ action: '', note: '', contactTarget: '', referralTo: '', nextFollowupDate: '' })
+const actionLabels = { VERIFY: '完成核实', CONTACT: '记录联系', START: '开始随访', REFER: '转介处理', OBSERVE: '持续观察', RESOLVE: '标记已处理', FALSE_ALERT: '标记误报', DUPLICATE: '标记重复' }
+const availableActions = computed(() => {
+  const s = activeAbnormal.value?.followupStatus
+  const states = { '待核实':['VERIFY','FALSE_ALERT','DUPLICATE'], '待联系':['CONTACT','FALSE_ALERT','DUPLICATE'], '已联系待随访':['START'], '随访中':['REFER','OBSERVE','RESOLVE'], '已转介':['RESOLVE'], '持续观察':['RESOLVE'] }
+  return (states[s] || []).map((value) => ({ value, label: actionLabels[value] }))
+})
 
-async function loadData() {
-  const [s, t, a, c, cc, ab] = await Promise.all([
-    getHealthSummary(),
-    getIndicatorTrend({ days: store.days }),
-    getAgeProfile(),
-    getChronicDisease(),
-    getCommunityCompare(),
-    getAbnormalList({ size: 60 })
-  ])
-  summary.value = s
-  trend.value = t
-  age.value = a
-  chronic.value = c
-  compare.value = cc
-  abnormal.value = ab
+function openFollowup(row) {
+  activeAbnormal.value = row
+  followupForm.value = { action: '', note: '', contactTarget: '', referralTo: '', nextFollowupDate: '' }
+  followupDialog.value = true
+}
+async function submitFollowup() {
+  try {
+    await applyAbnormalFollowup(activeAbnormal.value.abnormalId, followupForm.value)
+    ElMessage.success('随访记录已保存')
+    followupDialog.value = false
+    await loadPanel('abnormal')
+  } catch (error) { ElMessage.error(error?.response?.data?.message || error?.message || '保存失败，请重试') }
+}
+async function showFollowupHistory(row) {
+  activeAbnormal.value = row
+  historyVisible.value = true
+  try { followupHistory.value = await getAbnormalFollowupHistory(row.abnormalId) }
+  catch (error) { followupHistory.value = []; ElMessage.error(error?.response?.data?.message || '读取随访记录失败，请重试') }
+}
+
+const panelLoaders = {
+  summary: () => [getHealthSummary(), (value) => { summary.value = value }],
+  trend: () => [getIndicatorTrend({ days: store.days }), (value) => { trend.value = value }],
+  age: () => [getAgeProfile(), (value) => { age.value = value }],
+  chronic: () => [getChronicDisease(), (value) => { chronic.value = value }],
+  compare: () => [getCommunityCompare(), (value) => { compare.value = value }],
+  abnormal: () => [getAbnormalList({ size: 60 }), (value) => { abnormal.value = value }]
+}
+
+function loadPanel(key) {
+  const [request, apply] = panelLoaders[key]()
+  return runPanel(key, () => request, apply)
+}
+
+function loadData() {
+  return Promise.all(Object.keys(panelLoaders).map(loadPanel))
 }
 
 onMounted(loadData)
 watch(() => store.refreshKey, loadData)
+watch(() => store.days, () => loadPanel('trend'))
 
 /* ---------- 指标卡 ---------- */
+/** 占比计算，统一保留一位小数，避免脚注写死数字 */
+const rate = (part, total) => (total ? Math.round((part / total) * 1000) / 10 : 0)
+
 const cards = computed(() => {
   const s = summary.value
   if (!s.totalElders) return []
   return [
-    { label: '健康档案建档', value: s.monitored, unit: '人', icon: 'user', tone: 'primary', tip: '监测覆盖率 87.4%', foot: '覆盖率 87.4%', footColor: '#28a86b' },
-    { label: '指标异常人群', value: s.abnormalPeople, unit: '人', icon: 'heart', tone: 'amber', tip: '任一指标超出正常区间', foot: '占比 23.6%', footColor: '#f2a63b' },
-    { label: '控制不佳人群', value: s.uncontrolled, unit: '人', icon: 'alert', tone: 'red', tip: '干预后仍未达标', foot: '需重点随访', footColor: '#e5544b' },
-    { label: '慢病规范管理', value: chronic.value.managed || 0, unit: '人', icon: 'service', tone: 'teal', tip: '已纳入慢病管理项目', foot: '管理率 78.4%', footColor: '#12b0a4' }
+    { label: '健康档案建档', value: s.monitored, unit: '人', icon: 'user', tone: 'primary', tip: '建档并纳入持续监测的人数', foot: `监测覆盖率 ${rate(s.monitored, s.totalElders)}%`, footColor: '#28a86b' },
+    { label: '指标异常人群', value: s.abnormalPeople, unit: '人', icon: 'heart', tone: 'amber', tip: '任一指标超出正常区间', foot: `占在册老人 ${rate(s.abnormalPeople, s.totalElders)}%`, footColor: '#f2a63b' },
+    { label: '控制不佳人群', value: s.uncontrolled, unit: '人', icon: 'alert', tone: 'red', tip: '收缩压 ≥ 160 或血糖 ≥ 9.0', foot: '建议优先随访', footColor: '#e5544b' },
+    { label: '慢病规范管理', value: chronic.value.managed || 0, unit: '人', icon: 'service', tone: 'teal', tip: '近 90 天有监测记录的慢病老人', foot: `占慢病标签 ${rate(chronic.value.managed, chronic.value.total)}%`, footColor: '#12b0a4' }
   ]
 })
 
@@ -424,6 +491,7 @@ const filteredAbnormal = computed(() => {
   font-size: 11px;
   font-weight: 600;
 }
+.followup-context { margin: 0 0 18px 100px; color: #68758a; font-size: 13px; }
 </style>
 
 <style lang="scss">

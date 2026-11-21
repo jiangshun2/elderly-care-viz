@@ -1,6 +1,8 @@
 # 社区养老服务与健康监测可视化系统（前端）
 
-面向社区养老服务机构的数据可视化驾驶舱。围绕 **老人健康指标、服务需求、紧急事件、服务人员分布与响应时间** 五大分析维度构建六大业务页面，**当前阶段只交付前端**，所有后端接口已按真实 REST 端点设计并保留，切换到真实后端时前端零改动。
+面向社区养老服务机构的数据可视化驾驶舱。围绕 **老人健康指标、服务需求、紧急事件、服务人员分布与响应时间** 五大分析维度构建六大业务页面。
+
+前端为 Vue 3 数据工作台；后端为 **Spring Boot 3 + MyBatis-Plus + MySQL 8** 服务（`server/` 目录），提供统计 API 与真实模式登录/授权基础。前端 Mock 层完整保留，可切回离线演示。
 
 ## 技术栈
 
@@ -14,6 +16,16 @@
 | UI | Element Plus（表格、筛选、进度、评分等） |
 | 请求 | axios 1.7 + **自定义 Mock adapter** |
 
+后端（`server/`）：
+
+| 能力 | 选型 |
+| --- | --- |
+| 框架 | Spring Boot 3.3.5 / JDK 21 |
+| 持久层 | MyBatis-Plus 3.5.9（`spring-boot3-starter` + `jsqlparser` 分页插件） |
+| 数据库 | MySQL 8.0（13 张原有业务表 + 2 张认证表 + 1 张事件处置历史表 + 2 张健康随访表 + 1 张工单操作历史表，InnoDB / utf8mb4） |
+| 文档 | Knife4j 4.5 + springdoc 2.6（`/doc.html`） |
+| 构建 | Maven，产物为可执行 jar |
+
 ## 功能模块
 
 | 页面 | 路由 | 核心可视化 |
@@ -25,7 +37,7 @@
 | 人员分布与响应 | `/staff` | 社区人员配置双柱+覆盖率折线、岗位构成环形、响应时长箱线图、负荷-满意度散点、技能雷达、人员档案表 |
 | 老人健康档案 | `/archive` | 居住方式环形、年龄段柱状、慢病标签 TOP8、老人档案表（社区/姓名过滤、指标异常标红） |
 
-全站共 **40+ 个 ECharts 图表 + 6 张数据表格**，统一使用 `PanelBox` / `StatCard` / `ChartBox` 三个基础组件与 12 栅格布局。
+全站共 **35 张 ECharts 图表 + 6 张数据表格**，统一使用 `PanelBox` / `StatCard` / `ChartBox` 三个基础组件与 12 栅格布局。
 
 ## 目录结构
 
@@ -55,6 +67,24 @@
     └── views/                # 六大业务页面
 ```
 
+后端目录：
+
+```
+server/
+├── pom.xml
+├── db/
+│   ├── schema.sql            # 业务表、认证会话表和事件处置历史表建表脚本 + 字典初始数据
+│   ├── gen-data.mjs          # 仿真数据生成器（固定种子，可复现）
+│   └── data.sql              # 生成产物（已 gitignore，随用随生成）
+└── src/main/java/com/eldercare/
+    ├── common/               # R 统一响应体 / 全局异常 / 数值收敛工具
+    ├── config/               # MP 分页插件 / CORS / Knife4j
+    ├── entity/               # 13 个实体
+    ├── mapper/               # BaseMapper + 各业务域聚合 SQL
+    ├── service/              # 六个业务域服务层
+    └── controller/           # 7 个 Controller
+```
+
 ## 快速开始
 
 ```bash
@@ -64,48 +94,88 @@ npm run build      # 产物输出到 dist/
 npm run preview    # 预览生产构建
 ```
 
-## 接入真实后端
-
-项目默认开启内置 Mock，只需改环境变量即可切换，**业务代码零改动**：
+## 启动后端（SpringBoot + MyBatis-Plus + MySQL）
 
 ```bash
-# .env.development
-VITE_USE_MOCK=false
-VITE_API_BASE_URL=https://your-api-host/api/v1
+# 1. 建库建表（业务表、认证会话表、事件处置历史表 + 字典数据）
+mysql -h127.0.0.1 -P3310 -uroot -p < server/db/schema.sql
+
+# 2. 生成仿真数据（复用固定种子，结果可复现）
+node server/db/gen-data.mjs
+
+# 3. 导入数据
+mysql -h127.0.0.1 -P3310 -uroot -p eldercare < server/db/data.sql
+
+# 4. 交互生成初始账号口令哈希（不会写明文密码）；选择角色和社区范围
+node server/db/provision-user.mjs admin "机构负责人" institution_manager "*"
+# 一线人员账号需追加其 staff.id，例如：node server/db/provision-user.mjs nurse01 "张护理员" frontline_service C01 ST0001
+# 将程序输出的 INSERT 语句交给有权限的管理员执行。社区账号可用：community_social_worker C01,C02
+
+# 5. 启动服务（数据库口令通过环境变量提供）
+cd server
+DB_PASSWORD=你的密码 mvn spring-boot:run
+# 也可把口令写到 server/db.env.local（已被 .gitignore 的 *.local 忽略），再执行：
+# set -a && . ./db.env.local && set +a && java -jar target/eldercare-server-1.0.0.jar
 ```
 
-Mock 层是挂在 axios 上的自定义 adapter（`src/api/mock/index.js`），路由表按 `"METHOD /api/v1/xxx"` 匹配，返回 `{ code: 0, message: 'ok', data }`；关闭 Mock 后同一路径会真实发往 `VITE_API_BASE_URL`。
+- 服务端口 `8080`，接口文档：<http://127.0.0.1:8080/doc.html>
+- 连接串在 `server/src/main/resources/application.yml`，默认 `127.0.0.1:3310/eldercare`、账号 `root`，口令由环境变量 `DB_PASSWORD` 注入
+- 真实模式需要先建好认证表和业务操作历史表（新库 `schema.sql` 已包含；旧库依次运行 `server/db/auth-migration.sql`、`server/db/emergency-workflow-migration.sql`、`server/db/health-followup-migration.sql`、`server/db/service-order-workflow-migration.sql`、`server/db/notice-delivery-migration.sql`、`server/db/audit-migration.sql`）并创建账号；没有内置默认账号/密码。口令哈希生成器接受至少 12 位初始密码，支持 `platform_admin`、`institution_manager`、`community_social_worker`、`health_followup`、`service_dispatcher`、`frontline_service`、`emergency_duty`、`data_analyst` 角色。一线服务账号需在建号时额外绑定唯一服务人员编号
+- 会话令牌保存在当前浏览器会话中，8 小时过期；后端逐请求检查会话、账号启用状态、角色模块及社区筛选范围。社区受限账号必须选择其已授权社区
+- 前端已把 `VITE_USE_MOCK` 置为 `false`、`vite.config.js` 已代理 `/api` → `127.0.0.1:8080`，起完后端直接 `npm run dev` 即可
+- 想回到离线演示：把 `.env.development` 的 `VITE_USE_MOCK` 改回 `true`，Mock 层完整保留
+- 审计与账号：登录/退出/查看老人档案详情/导出/升级/账号启停用都会写入 `audit_log`；系统管理页（侧边栏「系统管理」）只对平台管理员和机构负责人开放，账号管理仅平台管理员可见。
+- 导出：老人档案、服务工单、紧急事件三类 CSV，字段白名单、按岗位限定类型、上限 5000 行，前端导出前需确认范围。
+- 响应时限在 `server/src/main/resources/application.yml` 的 `eldercare.sla` 配置（按事件等级区分受理/到场分钟数，另有待派单、待接单阈值）；`GET /api/v1/todo/summary` 按当前社区实时给出待办与超时数量，顶栏「待办」入口即取自该接口
+
+> 若 `mvn spring-boot:run` 因项目路径含中文而报「找不到主类」，改用 `mvn package -DskipTests` 后 `DB_PASSWORD=你的密码 java -jar target/eldercare-server-1.0.0.jar`。
 
 ### 前后端约定
 
 - 统一响应体：`{ code: 0, data: {...}, message: 'ok' }`（响应拦截器已自动解包 `data`）
-- 请求头：拦截器自动注入 `Authorization: Bearer <token>` 与 `X-Org-Id`（读取 localStorage，对应真实鉴权与多机构场景）
-- 查询参数：社区筛选 `community`、时间范围 `days`、分页 `page/size` 等均由 `src/stores/app.js` 统一注入
+- 请求头：登录后拦截器自动注入 `Authorization: Bearer <token>`；令牌保存在 `sessionStorage`，退出会向后端撤销当前会话
+- 查询参数：社区筛选 `community` 使用稳定社区 ID（如 `C01`），名称只用于显示；时间范围 `days`、分页 `page/size` 等由 `src/stores/app.js` 统一注入
 
-### 后端待实现接口清单
+### 接口清单（当前实现状态）
 
-完整清单见 [`src/api/endpoints.js`](src/api/endpoints.js)，共 6 个模块 33 个端点：
+完整清单见 [`src/api/endpoints.js`](src/api/endpoints.js)，共 8 个模块 49 个 API 端点（含认证、SSE 变更流、健康随访、工单登记与履约、紧急事件处置操作和社区列表）：
 
 | 模块 | 端点数 | 端点 |
 | --- | --- | --- |
+| auth | 3 | `/auth/login`、`/auth/current`、`/auth/logout` |
 | overview | 6 | `/overview/kpi`、`/health-board`、`/service-board`、`/emergency-board`、`/staff-board`、`/notices` |
-| health | 7 | `/health/summary`、`/indicator-trend`、`/age-profile`、`/chronic-disease`、`/community-compare`、`/risk-score`、`/abnormal-list` |
-| service | 6 | `/service/demand-trend`、`/type-rank`、`/heatmap`、`/supply-gap`、`/satisfaction`、`/order-list` |
-| emergency | 6 | `/emergency/overview`、`/type-dist`、`/hour-dist`、`/handle-funnel`、`/response-trend`、`/event-list` |
+| health | 9 | `/health/summary`、`/indicator-trend`、`/age-profile`、`/chronic-disease`、`/community-compare`、`/risk-score`、`/abnormal-list`、`/abnormal/:id/history`、`/abnormal/:id/actions` |
+| service | 12 | `/service/summary`、`/demand-trend`、`/type-rank`、`/heatmap`、`/supply-gap`、`/satisfaction`、`/order-list`、`/order-candidates`、`/orders`、`/orders/:id/staff`、`/orders/:id/history`、`/orders/:id/actions` |
+| emergency | 13 | `/emergency/overview`、`/type-dist`、`/hour-dist`、`/handle-funnel`、`/response-trend`、`/event-list`、`/events/:id/responders`、`/events/:id/history`、`/events/:id/actions`、`/escalations`(GET/POST)、`/escalations/:id/ack`、`/stream` (SSE) |
 | staff | 6 | `/staff/overview`、`/distribution`、`/response-time`、`/load-satisfaction`、`/skill-radar`、`/staff-list` |
+| todo | 1 | `/todo/summary` |
+| audit | 1 | `/audit/list` |
+| admin | 3 | `/admin/users`、`/admin/users/:id/enabled`、`/admin/users/:id/reset-password` |
+| export | 2 | `/export/capabilities`、`/export/{elders|orders|events}` |
 | elder | 2 | `/elder/list`、`/elder/detail/:id` |
 
-## Mock 数据说明
+## 数据说明
 
-- 12 个社区、3860 名注册老人、116 名服务人员，慢病构成、服务工单、紧急事件台账等均由固定种子伪随机生成（`mulberry32`），**刷新页面数据保持稳定**，便于演示与回归比对。
-- 后端就绪后删除 `src/api/mock/` 并置 `VITE_USE_MOCK=false` 即可。
+- 库内为仿真数据：12 个社区、3860 名老人、132 名服务人员、约 3.3 万条工单（近 90 天）、约 2300 条紧急事件（近 180 天）、2.2 万条体征明细（近 7 天）、6480 行健康日统计（近 90 天）。
+- 全部由 `server/db/gen-data.mjs` 以固定种子（`mulberry32`）生成，**同一天内重复生成结果一致**，便于演示与回归比对。
+- 指标口径互相自洽：各指标异常率（收缩压 19.7% / 血糖 15.8% / 舒张压 13.6% / 体重 11.7% / 心率 11.0% / 血氧 6.9%）与「异常人群占比 24.2%」满足 异常人群 < 各指标之和；平均响应时长、5 分钟达标率、满意度在驾驶舱与各专题页取同一口径。
+- `src/api/mock/` 保留未删，随时可切回离线模式。
 
 ## 验收脚本
 
 ```bash
 npm run dev            # 另开一个终端保持运行
-node scripts/verify.mjs
+node scripts/verify.mjs        # Mock 模式（无需登录）
+node scripts/verify-login.mjs  # 真实后端模式：先用演示账号登录，再逐页截图与统计
+
+# 档案卡片口径对账（需要数据库口令，脚本不保存凭据）
+set -a && . ./server/db.env.local && set +a
+DEMO_PASSWORD=你的演示账号口令 node scripts/reconcile-archive.mjs
 ```
+
+`verify-login.mjs` 默认使用 `admin` 账号，可用环境变量覆盖：`U=followup01 P=你的口令 node scripts/verify-login.mjs`；它会额外打印每页被 403 拒绝的接口，便于核对岗位授权。
+
+`reconcile-archive.mjs` 先执行 `server/db/reconcile-archive.sql` 拿到数据库全量口径，再逐个范围调用 `/elder/list`，比对「在册老人 / 独居老人 / 已绑定设备 / 多重慢病」四项，任意一项不一致即返回非零退出码，可直接接入流水线。
 
 脚本用 puppeteer-core 驱动本机 Chrome，对六个页面依次执行：
 
@@ -113,7 +183,7 @@ node scripts/verify.mjs
 2. 改变视口尺寸，验证**尺寸自适应**不产生新报错，且每个 canvas 的渲染尺寸与容器一致
 3. 逐页输出全屏截图到 `.shots/`
 
-当前结果：**六个页面全部通过（含缩放自适应）**。
+最近一次记录结果：**六个页面通过（含缩放自适应），真实登录与按岗位授权正常，档案卡片与数据库对账 13 个范围全部一致**（2026-11-21）。
 
 ## 实现说明
 

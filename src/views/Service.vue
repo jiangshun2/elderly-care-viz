@@ -1,5 +1,6 @@
 <template>
   <div class="page">
+    <PanelLoadStatus :state="panels.summary" @retry="loadPanel('summary')" />
     <!-- ===== 指标卡 ===== -->
     <section class="grid-12">
       <div class="col-3" v-for="k in cards" :key="k.label">
@@ -22,12 +23,14 @@
               <span><i style="background:#f2a63b"></i>未满足</span>
             </div>
           </template>
-          <ChartBox :option="demandOption" height="300px" />
+          <PanelLoadStatus :state="panels.demand" :show-error="false" />
+          <ChartBox :option="demandOption" height="300px" :loading="panels.demand?.loading" :error="panels.demand?.error" @retry="loadPanel('demand')" />
         </PanelBox>
       </div>
       <div class="col-4">
         <PanelBox title="服务类型构成" sub="累计工单占比">
-          <ChartBox :option="typeDonutOption" height="300px" />
+          <PanelLoadStatus :state="panels.rank" :show-error="false" />
+          <ChartBox :option="typeDonutOption" height="300px" :loading="panels.rank?.loading" :error="panels.rank?.error" @retry="loadPanel('rank')" />
         </PanelBox>
       </div>
     </section>
@@ -36,17 +39,20 @@
     <section class="grid-12">
       <div class="col-4">
         <PanelBox title="各服务类型需求量排行" sub="含满足率">
-          <ChartBox :option="rankOption" height="300px" />
+          <PanelLoadStatus :state="panels.rank" :show-error="false" />
+          <ChartBox :option="rankOption" height="300px" :loading="panels.rank?.loading" :error="panels.rank?.error" @retry="loadPanel('rank')" />
         </PanelBox>
       </div>
       <div class="col-4">
         <PanelBox title="社区供需缺口分析" sub="供给能力 - 服务需求">
-          <ChartBox :option="gapOption" height="300px" />
+          <PanelLoadStatus :state="panels.gap" :show-error="false" />
+          <ChartBox :option="gapOption" height="300px" :loading="panels.gap?.loading" :error="panels.gap?.error" @retry="loadPanel('gap')" />
         </PanelBox>
       </div>
       <div class="col-4">
         <PanelBox title="服务需求时段热力图" sub="星期 × 时段">
-          <ChartBox :option="heatmapOption" height="300px" />
+          <PanelLoadStatus :state="panels.heatmap" :show-error="false" />
+          <ChartBox :option="heatmapOption" height="300px" :loading="panels.heatmap?.loading" :error="panels.heatmap?.error" @retry="loadPanel('heatmap')" />
         </PanelBox>
       </div>
     </section>
@@ -55,16 +61,19 @@
     <section class="grid-12">
       <div class="col-4">
         <PanelBox title="服务质量满意度雷达" :sub="`综合得分 ${satisfaction.overall || '-'} 分`">
-          <ChartBox :option="radarOption" height="310px" />
+          <PanelLoadStatus :state="panels.satisfaction" :show-error="false" />
+          <ChartBox :option="radarOption" height="310px" :loading="panels.satisfaction?.loading" :error="panels.satisfaction?.error" @retry="loadPanel('satisfaction')" />
         </PanelBox>
       </div>
       <div class="col-4">
         <PanelBox title="满意度评价分布" sub="累计评价数">
-          <ChartBox :option="distOption" height="310px" />
+          <PanelLoadStatus :state="panels.satisfaction" :show-error="false" />
+          <ChartBox :option="distOption" height="310px" :loading="panels.satisfaction?.loading" :error="panels.satisfaction?.error" @retry="loadPanel('satisfaction')" />
         </PanelBox>
       </div>
       <div class="col-4">
         <PanelBox title="最新服务评价" sub="家属与老人反馈" flush>
+          <PanelLoadStatus :state="panels.satisfaction" @retry="loadPanel('satisfaction')" />
           <ul class="comments">
             <li v-for="c in satisfaction.comments || []" :key="c.time + c.user" class="comment">
               <div class="comment__head">
@@ -86,10 +95,18 @@
     <section class="grid-12">
       <div class="col-12">
         <PanelBox title="服务工单明细" :sub="`累计 ${orderList.total || 0} 单`" flush>
+          <PanelLoadStatus :state="panels.orders" @retry="loadPanel('orders')" />
           <template #extra>
+            <ExportButton type="orders" fields="工单号/老人/社区/服务类型/优先级/状态/人员/创建/完成/时长" />
+            <el-button v-if="canManageOrders" size="small" type="primary" plain @click="openCreateOrder">新建服务需求</el-button>
             <el-select v-model="statusFilter" size="small" placeholder="状态" clearable style="width: 130px">
+              <el-option label="待审核" value="待审核" />
+              <el-option label="待回访" value="待回访" />
               <el-option label="已完成" value="已完成" />
+              <el-option label="待接单" value="待接单" />
+              <el-option label="已接单" value="已接单" />
               <el-option label="服务中" value="服务中" />
+              <el-option label="待确认" value="待确认" />
               <el-option label="待派单" value="待派单" />
               <el-option label="已取消" value="已取消" />
             </el-select>
@@ -98,8 +115,11 @@
             <el-table-column prop="id" label="工单号" width="120" />
             <el-table-column prop="elder" label="服务对象" width="100" />
             <el-table-column prop="type" label="服务类型" width="110" />
+            <el-table-column prop="priority" label="优先级" width="78" />
             <el-table-column prop="community" label="社区" width="102" />
             <el-table-column prop="staff" label="服务人员" width="100" />
+            <el-table-column prop="scheduledTime" label="预约时间" width="140" />
+            <el-table-column prop="note" label="需求说明" min-width="200" show-overflow-tooltip />
             <el-table-column label="状态" width="92">
               <template #default="{ row }">
                 <span class="status" :style="{ background: row.statusColor + '1a', color: row.statusColor }">{{ row.status }}</span>
@@ -107,18 +127,57 @@
             </el-table-column>
             <el-table-column prop="duration" label="时长(分钟)" width="104" />
             <el-table-column prop="time" label="服务时间" min-width="130" />
+            <el-table-column label="操作" width="152" fixed="right">
+              <template #default="{ row }">
+                <el-button v-if="orderActions(row).length" link type="primary" @click="openOrderAction(row, orderActions(row)[0].value)">{{ orderActions(row)[0].label }}</el-button>
+                <el-button link @click="showOrderHistory(row)">记录</el-button>
+                <el-dropdown v-if="orderActions(row).length > 1" @command="(action) => openOrderAction(row, action)">
+                  <el-button link>更多</el-button>
+                  <template #dropdown><el-dropdown-menu><el-dropdown-item v-for="action in orderActions(row).slice(1)" :key="action.value" :command="action.value">{{ action.label }}</el-dropdown-item></el-dropdown-menu></template>
+                </el-dropdown>
+              </template>
+            </el-table-column>
           </el-table>
         </PanelBox>
       </div>
     </section>
+    <el-dialog v-model="createOrderDialog" title="登记服务需求" width="560px">
+      <el-form label-width="105px">
+        <el-form-item label="服务对象" required><el-select v-model="createOrderForm.elderId" filterable remote reserve-keyword :remote-method="searchOrderElders" :loading="elderCandidatesLoading" placeholder="按姓名或档案编号搜索" style="width:100%"><el-option v-for="elder in elderCandidates" :key="elder.id" :label="`${elder.name} · ${elder.age}岁 · ${elder.community} · ${elder.id}`" :value="elder.id" /></el-select></el-form-item>
+        <el-form-item label="服务类型" required><el-select v-model="createOrderForm.serviceType" placeholder="选择服务内容" style="width:100%"><el-option v-for="item in serviceTypes" :key="item" :label="item" :value="item" /></el-select></el-form-item>
+        <el-form-item label="优先级"><el-radio-group v-model="createOrderForm.priority"><el-radio-button label="常规"/><el-radio-button label="优先"/><el-radio-button label="紧急"/></el-radio-group></el-form-item>
+        <el-form-item label="期望时间"><el-date-picker v-model="createOrderForm.scheduledTime" type="datetime" value-format="YYYY-MM-DD HH:mm:ss" :disabled-date="(d) => d < new Date(new Date().setHours(0,0,0,0))" placeholder="可选" style="width:100%" /></el-form-item>
+        <el-form-item label="需求说明" required><el-input v-model="createOrderForm.note" type="textarea" :rows="4" maxlength="500" show-word-limit placeholder="描述老人提出的需求及服务注意事项（4–500字）" /></el-form-item>
+      </el-form>
+      <template #footer><el-button @click="createOrderDialog = false">取消</el-button><el-button type="primary" :disabled="!createOrderForm.elderId || !createOrderForm.serviceType" @click="submitCreateOrder">登记并提交审核</el-button></template>
+    </el-dialog>
+    <el-dialog v-model="orderDialog" title="工单处理" width="520px">
+      <div v-if="activeOrder" class="order-context">{{ activeOrder.id }} · {{ activeOrder.elder }} · {{ activeOrder.type }} · {{ activeOrder.community }}<br>当前状态：{{ activeOrder.status }}</div>
+      <el-form label-width="100px">
+        <el-form-item v-if="['DISPATCH','REASSIGN'].includes(orderForm.action)" label="服务人员"><el-select v-model="orderForm.staffId" placeholder="选择本社区在岗人员" style="width:100%"><el-option v-for="staff in orderStaff" :key="staff.id" :label="staff.name" :value="staff.id" /></el-select></el-form-item>
+        <el-form-item v-if="orderForm.action === 'RESCHEDULE'" label="新预约时间" required><el-date-picker v-model="orderForm.scheduledTime" type="datetime" value-format="YYYY-MM-DD HH:mm:ss" :disabled-date="(d) => d < new Date(new Date().setHours(0,0,0,0))" placeholder="选择新的服务时间" style="width:100%" /></el-form-item>
+        <template v-if="orderForm.action === 'UNREACHABLE'">
+          <el-form-item label="联系对象" required><el-select v-model="orderForm.contactTarget" placeholder="选择联系对象" style="width:100%"><el-option v-for="v in ['老人本人','家属','紧急联系人']" :key="v" :label="v" :value="v" /></el-select></el-form-item>
+          <el-form-item label="联系渠道" required><el-select v-model="orderForm.contactChannel" placeholder="选择联系渠道" style="width:100%"><el-option v-for="v in ['电话','短信','上门']" :key="v" :label="v" :value="v" /></el-select></el-form-item>
+          <el-form-item label="联系结果" required><el-select v-model="orderForm.contactOutcome" placeholder="选择联系结果" style="width:100%"><el-option v-for="v in ['无人接听','拒绝接听','号码无效','未能找到本人']" :key="v" :label="v" :value="v" /></el-select></el-form-item>
+        </template>
+        <el-form-item label="处理说明"><el-input v-model="orderForm.note" type="textarea" :rows="3" maxlength="500" show-word-limit placeholder="说明派单、接单、服务结果或取消原因（4–500字）" /></el-form-item>
+      </el-form>
+      <template #footer><el-button @click="orderDialog = false">取消</el-button><el-button type="primary" :disabled="!orderForm.action || (['DISPATCH','REASSIGN'].includes(orderForm.action) && !orderForm.staffId) || (orderForm.action === 'RESCHEDULE' && !orderForm.scheduledTime) || (orderForm.action === 'UNREACHABLE' && !(orderForm.contactTarget && orderForm.contactChannel && orderForm.contactOutcome))" @click="submitOrderAction">提交</el-button></template>
+    </el-dialog>
+    <el-drawer v-model="orderHistoryVisible" title="工单处理记录" size="460px"><el-empty v-if="!orderActionsHistory.length" description="暂无操作记录"/><el-timeline v-else><el-timeline-item v-for="(item,index) in orderActionsHistory" :key="index" :timestamp="item.time"><strong>{{ item.fromStatus }} → {{ item.toStatus }}</strong><p v-if="item.contactTarget">联系记录：{{ item.contactTarget }} · {{ item.contactChannel }} · {{ item.contactOutcome }}</p><p>{{ item.note }}</p><small>{{ item.actor }}<span v-if="item.staff"> · 服务人员 {{ item.staff }}</span></small></el-timeline-item></el-timeline></el-drawer>
   </div>
 </template>
 
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
+import { ElMessage } from 'element-plus'
 import StatCard from '@/components/StatCard.vue'
 import PanelBox from '@/components/PanelBox.vue'
+import ExportButton from '@/components/ExportButton.vue'
 import ChartBox from '@/components/ChartBox.vue'
+import PanelLoadStatus from '@/components/PanelLoadStatus.vue'
+import { usePanelLoads } from '@/composables/usePanelLoads'
 import {
   getServiceSummary,
   getDemandTrend,
@@ -126,12 +185,15 @@ import {
   getHeatmap,
   getSupplyGap,
   getSatisfaction,
-  getOrderList
+  getOrderList, getOrderStaff, getOrderHistory, applyOrderAction,
+  getOrderCandidates, createServiceOrder
 } from '@/api/modules/service'
+import { USE_MOCK } from '@/api/request'
 import { useAppStore } from '@/stores/app'
 import { grad, hexToRgba, grid, tip, donutBase, centerTitle } from '@/utils/chartOptions'
 
 const store = useAppStore()
+const { panels, run: runPanel } = usePanelLoads()
 
 const summary = ref({})
 const demand = ref({})
@@ -141,28 +203,100 @@ const gap = ref({})
 const satisfaction = ref({})
 const orderList = ref({ total: 0, list: [] })
 const statusFilter = ref('')
+const orderDialog = ref(false)
+const orderHistoryVisible = ref(false)
+const activeOrder = ref(null)
+const orderStaff = ref([])
+const orderActionsHistory = ref([])
+const orderForm = ref({ action: '', staffId: '', scheduledTime: '', contactTarget: '', contactChannel: '', contactOutcome: '', note: '' })
+const createOrderDialog = ref(false)
+const elderCandidates = ref([])
+const elderCandidatesLoading = ref(false)
+const createOrderForm = ref({ elderId: '', serviceType: '', priority: '常规', scheduledTime: '', note: '', requestKey: '' })
+const serviceTypes = ['上门护理','康复理疗','慢病管理','助餐助浴','健康体检','精神慰藉','助洁助行','紧急救护']
+const authProfile = (() => { try { return JSON.parse(sessionStorage.getItem('AUTH_PROFILE') || '{}') } catch { return {} } })()
+const managerRoles = ['institution_manager','community_social_worker','service_dispatcher']
+const canManageOrders = computed(() => USE_MOCK || managerRoles.includes(authProfile.role))
 
-async function loadData() {
-  const [s, d, r, h, g, sa, o] = await Promise.all([
-    getServiceSummary(),
-    getDemandTrend({ days: store.days }),
-    getTypeRank(),
-    getHeatmap(),
-    getSupplyGap(),
-    getSatisfaction(),
-    getOrderList({ size: 60 })
-  ])
-  summary.value = s
-  demand.value = d
-  rank.value = r
-  heatmap.value = h
-  gap.value = g
-  satisfaction.value = sa
-  orderList.value = o
+async function openCreateOrder() {
+  createOrderForm.value = { elderId: '', serviceType: '', priority: '常规', scheduledTime: '', note: '', requestKey: globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}` }
+  elderCandidates.value = []
+  createOrderDialog.value = true
+  await searchOrderElders('')
+}
+async function searchOrderElders(keyword) {
+  elderCandidatesLoading.value = true
+  try { elderCandidates.value = await getOrderCandidates({ keyword: String(keyword || '').trim() }) }
+  catch (error) { elderCandidates.value = []; ElMessage.error(error?.response?.data?.message || '读取老人档案失败，请重试') }
+  finally { elderCandidatesLoading.value = false }
+}
+async function submitCreateOrder() {
+  try {
+    const result = await createServiceOrder(createOrderForm.value)
+    ElMessage.success(`服务需求已登记，工单 ${result.id} 等待审核`)
+    createOrderDialog.value = false
+    await Promise.all([loadPanel('orders'), loadPanel('summary')])
+  } catch (error) { ElMessage.error(error?.response?.data?.message || error?.message || '需求登记失败，请重试') }
+}
+
+function orderActions(row) {
+  if (USE_MOCK || managerRoles.includes(authProfile.role)) {
+    const byStatus = { '待审核': [['CANCEL','取消']], '待派单': [['DISPATCH','派单'],['RESCHEDULE','改期'],['CANCEL','取消']], '待接单': [['REASSIGN','改派'],['RESCHEDULE','改期'],['CANCEL','取消']], '已接单': [['REASSIGN','改派'],['RESCHEDULE','改期'],['CANCEL','取消']], '待回访': [['REASSIGN','重新派单'],['RESCHEDULE','改期'],['CANCEL','取消']], '待确认': [['CONFIRM','确认完成']] }
+    const actions = (byStatus[row.status] || []).map(([value,label]) => ({ value,label }))
+    if (row.status === '待审核' && (USE_MOCK || ['institution_manager','service_dispatcher'].includes(authProfile.role))) actions.unshift({ value: 'APPROVE', label: '审核通过' })
+    return actions
+  }
+  if (authProfile.role !== 'frontline_service' || !authProfile.staffId || authProfile.staffId !== row.staffId) return []
+  const byStatus = { '待接单': [['ACCEPT','接单'],['REJECT','拒单'],['UNREACHABLE','无法联系']], '已接单': [['START','开始服务'],['UNREACHABLE','无法联系']], '服务中': [['COMPLETE','提交完成']] }
+  return (byStatus[row.status] || []).map(([value,label]) => ({ value,label }))
+}
+async function openOrderAction(row, action) {
+  activeOrder.value = row
+  orderForm.value = { action, staffId: '', scheduledTime: '', contactTarget: '', contactChannel: '', contactOutcome: '', note: '' }
+  orderStaff.value = []
+  orderDialog.value = true
+  if (['DISPATCH','REASSIGN'].includes(action)) {
+    try { orderStaff.value = await getOrderStaff(row.id) }
+    catch (error) { orderDialog.value = false; ElMessage.error(error?.response?.data?.message || '读取服务人员失败，请重试') }
+  }
+}
+async function submitOrderAction() {
+  try {
+    await applyOrderAction(activeOrder.value.id, orderForm.value)
+    ElMessage.success('工单处理已保存')
+    orderDialog.value = false
+    await Promise.all([loadPanel('orders'), loadPanel('summary')])
+  } catch (error) { ElMessage.error(error?.response?.data?.message || error?.message || '保存失败，请重试') }
+}
+async function showOrderHistory(row) {
+  activeOrder.value = row
+  orderHistoryVisible.value = true
+  try { orderActionsHistory.value = await getOrderHistory(row.id) }
+  catch (error) { orderActionsHistory.value = []; ElMessage.error(error?.response?.data?.message || '读取工单记录失败，请重试') }
+}
+
+const panelLoaders = {
+  summary: () => [getServiceSummary(), (value) => { summary.value = value }],
+  demand: () => [getDemandTrend({ days: store.days }), (value) => { demand.value = value }],
+  rank: () => [getTypeRank(), (value) => { rank.value = value }],
+  heatmap: () => [getHeatmap(), (value) => { heatmap.value = value }],
+  gap: () => [getSupplyGap(), (value) => { gap.value = value }],
+  satisfaction: () => [getSatisfaction(), (value) => { satisfaction.value = value }],
+  orders: () => [getOrderList({ size: 60 }), (value) => { orderList.value = value }]
+}
+
+function loadPanel(key) {
+  const [request, apply] = panelLoaders[key]()
+  return runPanel(key, () => request, apply)
+}
+
+function loadData() {
+  return Promise.all(Object.keys(panelLoaders).map(loadPanel))
 }
 
 onMounted(loadData)
 watch(() => store.refreshKey, loadData)
+watch(() => store.days, () => loadPanel('demand'))
 
 /* ---------- 指标卡 ---------- */
 const cards = computed(() => {
@@ -170,9 +304,9 @@ const cards = computed(() => {
   if (!s.total) return []
   const totalGap = (gap.value.communities || []).reduce((a, b) => a + Math.max(0, b.gap), 0)
   return [
-    { label: '今日服务人次', value: s.today, unit: '人次', icon: 'service', tone: 'primary', tip: '含上门、康复、助餐等', foot: '较昨日 +12.4%', footColor: '#28a86b' },
-    { label: '本月服务量', value: s.monthTotal, unit: '单', icon: 'chart', tone: 'cyan', tip: '累计服务工单', foot: '累计 18642 单', footColor: '#2fb6e0' },
-    { label: '服务满足率', value: s.satisfiedRate, unit: '%', icon: 'heart', tone: 'green', tip: '按期完成且老人满意', foot: '待派单 37 单', footColor: '#28a86b' },
+    { label: '今日服务人次', value: s.today, unit: '人次', icon: 'service', tone: 'primary', tip: '含上门、康复、助餐等，按创建时间统计', foot: `待处理 ${s.pending} 单`, footColor: '#28a86b' },
+    { label: '本月服务量', value: s.monthTotal, unit: '单', icon: 'chart', tone: 'cyan', tip: '本月累计服务工单', foot: `累计工单 ${s.total} 单`, footColor: '#2fb6e0' },
+    { label: '服务满足率', value: s.satisfiedRate, unit: '%', icon: 'heart', tone: 'green', tip: '按期完成且老人满意', foot: `待处理 ${s.pending} 单`, footColor: '#28a86b' },
     { label: '供给缺口', value: totalGap, unit: '单', icon: 'alert', tone: 'amber', tip: '各社区供给能力合计不足', foot: `平均时长 ${s.avgDuration} 分钟`, footColor: '#f2a63b' }
   ]
 })
@@ -541,6 +675,7 @@ const filteredOrders = computed(() => {
   color: $primary-dark;
   font-size: 11px;
 }
+.order-context { margin: 0 0 18px 100px; color: #68758a; font-size: 13px; line-height: 1.8; }
 </style>
 
 <style lang="scss">

@@ -15,3 +15,8 @@ pnpm-debug.log*
 
 # 验收脚本输出目录
 .shots
+
+# 后端构建产物与生成的数据脚本
+server/target/
+*.class
+server/db/data.sql

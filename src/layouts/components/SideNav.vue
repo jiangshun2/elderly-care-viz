@@ -1,5 +1,6 @@
 <template>
-  <aside class="side" :class="{ 'side--collapsed': collapsed }">
+  <aside class="side" :class="{ 'side--collapsed': collapsed, 'side--mobile-open': mobileOpen }">
+    <button class="side__mobile-toggle" type="button" aria-controls="primary-navigation" :aria-expanded="mobileOpen" @click="mobileOpen = !mobileOpen">{{ mobileOpen ? '收起导航' : '打开导航' }}</button>
     <div class="side__logo">
       <div class="side__mark">
         <svg viewBox="0 0 32 32" width="20" height="20" fill="none">
@@ -13,7 +14,7 @@
       </div>
     </div>
 
-    <nav class="side__nav">
+    <nav id="primary-navigation" class="side__nav" aria-label="主导航">
       <template v-for="group in groups" :key="group.name">
         <div class="side__group" v-show="!collapsed">{{ group.name }}</div>
         <router-link
@@ -22,16 +23,19 @@
           :to="route.path"
           class="side__item"
           :class="{ 'is-active': route.path === $route.path }"
+          @click="mobileOpen = false"
         >
           <AppIcon :name="route.meta.icon" :size="18" />
           <span class="side__text" v-show="!collapsed">{{ route.meta.title }}</span>
-          <span class="side__dot" v-if="route.meta.icon === 'emergency'"></span>
+          <span class="side__dot" v-if="route.meta.icon === 'emergency' && store.todo.pending > 0">
+            {{ store.todo.pending }}
+          </span>
         </router-link>
       </template>
     </nav>
 
     <div class="side__footer" v-show="!collapsed">
-      <div class="side__version">v1.0.0 · 前端演示版</div>
+      <div class="side__version">v1.0.0 · 前后端联调版</div>
       <div class="side__status">
         <span class="side__pulse"></span>
         数据服务运行中
@@ -41,21 +45,32 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import { useAppStore } from '@/stores/app'
+import { ROLE_MODULES } from '@/router'
 
 const router = useRouter()
 const store = useAppStore()
 const collapsed = computed(() => store.collapsed)
+const mobileOpen = ref(false)
+
+const roleModules = computed(() => {
+  const role = store.authorization?.role
+  if (!role) return null
+  return ROLE_MODULES[role] || []
+})
 
 const groups = computed(() => {
   const map = new Map()
   router.options.routes.forEach((r) => {
     const children = r.children && r.children.length ? r.children : r.meta ? [r] : []
     children.forEach((item) => {
-      if (!item.meta) return
+      // 没有分组的页面（如登录页）不进导航
+      if (!item.meta || !item.meta.group) return
+      // 按岗位过滤导航，避免点进去又被路由守卫弹回来
+      if (roleModules.value && item.meta.module && !roleModules.value.includes(item.meta.module)) return
       const g = item.meta.group || '其他'
       if (!map.has(g)) map.set(g, [])
       // 生成完整路径（父级为 '/' 时不重复拼接）
@@ -78,6 +93,18 @@ const groups = computed(() => {
   transition: width .22s ease;
   overflow: hidden;
 }
+
+@media (max-width: 900px) {
+  .side { width: 100%; max-height: 54px; flex-direction: column; overflow: hidden; position: relative; }
+  .side--mobile-open { max-height: 70vh; overflow-y: auto; }
+  .side__logo { padding: 9px 12px; border: 0; }
+  .side__mobile-toggle { position: absolute; right: 12px; top: 10px; border: 1px solid rgba(255,255,255,.35); border-radius: 6px; padding: 6px 10px; background: transparent; color: white; }
+  .side__mobile-toggle { display: block; z-index: 2; cursor: pointer; }
+  .side__nav { display: none; }
+  .side--mobile-open .side__nav { display: block; }
+  .side__footer { display: none; }
+}
+.side__mobile-toggle { display: none; }
 
 .side--collapsed {
   width: 66px;
@@ -174,12 +201,17 @@ const groups = computed(() => {
 
 .side__dot {
   position: absolute;
-  right: 10px;
-  top: 10px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
+  right: 8px;
+  top: 6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
   background: $red;
+  color: #fff;
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
   box-shadow: 0 0 0 3px rgba(229, 84, 75, .22);
 }
 

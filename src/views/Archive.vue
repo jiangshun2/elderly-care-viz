@@ -1,5 +1,6 @@
 <template>
   <div class="page">
+    <PageLoadState :loading="pageLoading" :error="pageError" @retry="runLoad(loadData)" />
     <!-- ===== 指标卡 ===== -->
     <section class="grid-12">
       <div class="col-3" v-for="k in cards" :key="k.label">
@@ -35,6 +36,7 @@
       <div class="col-12">
         <PanelBox title="老人健康档案" :sub="`共 ${elderList.total || 0} 人`" flush>
           <template #extra>
+            <ExportButton type="elders" fields="编号/姓名/性别/年龄/社区/风险等级/评分/居住方式/设备/最近监测/异常" />
             <el-select v-model="communityFilter" size="small" placeholder="社区" clearable style="width: 130px">
               <el-option v-for="c in store.communityOptions" :key="c.value" :label="c.label" :value="c.value" />
             </el-select>
@@ -86,37 +88,50 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import StatCard from '@/components/StatCard.vue'
 import PanelBox from '@/components/PanelBox.vue'
+import ExportButton from '@/components/ExportButton.vue'
 import ChartBox from '@/components/ChartBox.vue'
+import PageLoadState from '@/components/PageLoadState.vue'
+import { usePageLoad } from '@/composables/usePageLoad'
 import { getElderList } from '@/api/modules/elder'
 import { useAppStore } from '@/stores/app'
 import { grad, grid, tip, donutBase, centerTitle } from '@/utils/chartOptions'
 
 const store = useAppStore()
+const { loading: pageLoading, error: pageError, run: runLoad } = usePageLoad()
 
-const elderList = ref({ total: 0, list: [] })
+const elderList = ref({ total: 0, list: [], stats: null })
 const keyword = ref('')
 const communityFilter = ref('')
 
 async function loadData() {
-  const res = await getElderList({ size: 120 })
+  const res = await getElderList({
+    size: 120,
+    community: communityFilter.value || store.queryParams.community,
+    keyword: keyword.value.trim() || undefined
+  })
   elderList.value = res
 }
 
-onMounted(loadData)
-watch(() => store.refreshKey, loadData)
+onMounted(() => runLoad(loadData))
+watch(() => store.refreshKey, () => runLoad(loadData))
+watch([communityFilter, keyword, () => store.community], () => runLoad(loadData))
 
 /* ---------- 指标卡 ---------- */
 const cards = computed(() => {
   const list = elderList.value.list || []
   if (!list.length) return []
-  const alone = list.filter((i) => i.living === '独居').length
-  const bound = list.filter((i) => i.device === '已绑定').length
-  const chronicCount = list.filter((i) => i.tags.length >= 2).length
+  const stats = elderList.value.stats
+  const alone = stats ? Number(stats.alone || 0) : list.filter((i) => i.living === '独居').length
+  const bound = stats ? Number(stats.deviceBound || 0) : list.filter((i) => i.device === '已绑定').length
+  const chronicCount = stats ? Number(stats.multiChronic || 0) : list.filter((i) => i.tags.length >= 2).length
+  const denominator = stats ? Number(stats.total || 0) : list.length
+  // 卡片统一走 stats 的全量口径；搜索关键字只影响下方列表，不影响卡片，避免「在册老人」被筛成个位数
+  const totalAll = stats ? denominator : elderList.value.total
   return [
-    { label: '在册老人', value: elderList.value.total, unit: '人', icon: 'user', tone: 'primary', tip: '已建立电子健康档案', foot: '覆盖 12 个社区', footColor: '#3a6ff0' },
-    { label: '独居老人', value: alone, unit: '人', icon: 'alert', tone: 'amber', tip: '无子女同住，需重点巡访', foot: `占比 ${Math.round((alone / list.length) * 100)}%`, footColor: '#f2a63b' },
-    { label: '已绑定监测设备', value: bound, unit: '人', icon: 'chart', tone: 'teal', tip: '血压计 / 手环 / 呼叫器', foot: `绑定率 ${Math.round((bound / list.length) * 100)}%`, footColor: '#12b0a4' },
-    { label: '多重慢病人群', value: chronicCount, unit: '人', icon: 'heart', tone: 'red', tip: '合并两种及以上慢病', foot: '需专项干预方案', footColor: '#e5544b' }
+    { label: '在册老人', value: totalAll, unit: '人', icon: 'user', tone: 'primary', tip: '已建立电子健康档案', foot: keyword.value ? `列表筛选 ${elderList.value.total} 人` : '当前范围全量口径', footColor: '#3a6ff0' },
+    { label: '独居老人', value: alone, unit: '人', icon: 'alert', tone: 'amber', tip: '无子女同住，需重点巡访', foot: `${stats ? '全量' : '当前结果集'}占比 ${denominator ? Math.round((alone / denominator) * 100) : 0}%`, footColor: '#f2a63b' },
+    { label: '已绑定监测设备', value: bound, unit: '人', icon: 'chart', tone: 'teal', tip: '血压计 / 手环 / 呼叫器', foot: `${stats ? '全量' : '当前结果集'}绑定率 ${denominator ? Math.round((bound / denominator) * 100) : 0}%`, footColor: '#12b0a4' },
+    { label: '多重慢病人群', value: chronicCount, unit: '人', icon: 'heart', tone: 'red', tip: '合并两种及以上慢病', foot: stats ? '全量档案统计' : '当前结果集统计', footColor: '#e5544b' }
   ]
 })
 

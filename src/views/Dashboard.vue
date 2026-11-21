@@ -1,5 +1,6 @@
 <template>
   <div class="page">
+    <PanelLoadStatus :state="panels.kpi" @retry="loadPanel('kpi')" />
     <!-- ===== KPI 指标卡 ===== -->
     <section class="grid-12">
       <div class="col-2" v-for="k in kpiCards" :key="k.label">
@@ -24,18 +25,21 @@
     <!-- ===== 健康概览 ===== -->
     <section class="grid-12">
       <div class="col-4">
-        <PanelBox title="老人健康风险分级" sub="全量 3860 人">
-          <ChartBox :option="riskOption" height="272px" />
+        <PanelBox title="老人健康风险分级" :sub="`全量 ${kpi.totalElders || 0} 人`">
+          <PanelLoadStatus :state="panels.risk" :show-error="false" />
+          <ChartBox :option="riskOption" height="272px" :loading="panels.risk?.loading" :error="panels.risk?.error" @retry="loadPanel('risk')" />
         </PanelBox>
       </div>
       <div class="col-4">
         <PanelBox title="核心生命体征均值" sub="mmHg / mmol/L / bpm">
-          <ChartBox :option="vitalOption" height="272px" />
+          <PanelLoadStatus :state="panels.health" :show-error="false" />
+          <ChartBox :option="vitalOption" height="272px" :loading="panels.health?.loading" :error="panels.health?.error" @retry="loadPanel('health')" />
         </PanelBox>
       </div>
       <div class="col-4">
         <PanelBox title="慢病构成 TOP 6" sub="患病人次">
-          <ChartBox :option="chronicOption" height="272px" />
+          <PanelLoadStatus :state="panels.chronic" :show-error="false" />
+          <ChartBox :option="chronicOption" height="272px" :loading="panels.chronic?.loading" :error="panels.chronic?.error" @retry="loadPanel('chronic')" />
         </PanelBox>
       </div>
     </section>
@@ -43,7 +47,8 @@
     <!-- ===== 服务需求 + 紧急事件 ===== -->
     <section class="grid-12">
       <div class="col-8">
-        <PanelBox title="服务需求与供给趋势" sub="近 30 天">
+        <PanelBox title="服务需求与供给趋势" :sub="`近 ${store.days} 天`">
+          <PanelLoadStatus :state="panels.demand" :show-error="false" />
           <template #extra>
             <div class="legend-inline">
               <span><i style="background:#3a6ff0"></i>需求量</span>
@@ -51,12 +56,13 @@
               <span><i style="background:#f2a63b"></i>未满足缺口</span>
             </div>
           </template>
-          <ChartBox :option="demandOption" height="286px" />
+          <ChartBox :option="demandOption" height="286px" :loading="panels.demand?.loading" :error="panels.demand?.error" @retry="loadPanel('demand')" />
         </PanelBox>
       </div>
       <div class="col-4">
         <PanelBox title="紧急事件类型分布" sub="近 6 个月累计">
-          <ChartBox :option="emergencyOption" height="286px" />
+          <PanelLoadStatus :state="panels.emergency" :show-error="false" />
+          <ChartBox :option="emergencyOption" height="286px" :loading="panels.emergency?.loading" :error="panels.emergency?.error" @retry="loadPanel('emergency')" />
         </PanelBox>
       </div>
     </section>
@@ -65,17 +71,20 @@
     <section class="grid-12">
       <div class="col-4">
         <PanelBox title="紧急事件时段分布" sub="24 小时">
-          <ChartBox :option="hourOption" height="258px" />
+          <PanelLoadStatus :state="panels.hours" :show-error="false" />
+          <ChartBox :option="hourOption" height="258px" :loading="panels.hours?.loading" :error="panels.hours?.error" @retry="loadPanel('hours')" />
         </PanelBox>
       </div>
       <div class="col-4">
         <PanelBox title="社区人员配备与需求匹配" sub="气泡大小=覆盖率">
-          <ChartBox :option="staffScatterOption" height="258px" />
+          <PanelLoadStatus :state="panels.staff" :show-error="false" />
+          <ChartBox :option="staffScatterOption" height="258px" :loading="panels.staff?.loading" :error="panels.staff?.error" @retry="loadPanel('staff')" />
         </PanelBox>
       </div>
       <div class="col-4">
         <PanelBox title="平均响应时长趋势" sub="近 6 个月（分钟）">
-          <ChartBox :option="responseTrendOption" height="258px" />
+          <PanelLoadStatus :state="panels.response" :show-error="false" />
+          <ChartBox :option="responseTrendOption" height="258px" :loading="panels.response?.loading" :error="panels.response?.error" @retry="loadPanel('response')" />
         </PanelBox>
       </div>
     </section>
@@ -84,6 +93,7 @@
     <section class="grid-12">
       <div class="col-12">
         <PanelBox title="高危老人重点关注名单" sub="风险评分 ≥ 84" flush>
+          <PanelLoadStatus :state="panels.risk" @retry="loadPanel('risk')" />
           <el-table :data="watchList" size="small" style="width: 100%" class="watch-table">
             <el-table-column prop="name" label="姓名" width="110" />
             <el-table-column prop="age" label="年龄" width="70" />
@@ -119,6 +129,8 @@ import { ref, computed, onMounted, watch } from 'vue'
 import StatCard from '@/components/StatCard.vue'
 import PanelBox from '@/components/PanelBox.vue'
 import ChartBox from '@/components/ChartBox.vue'
+import PanelLoadStatus from '@/components/PanelLoadStatus.vue'
+import { usePanelLoads } from '@/composables/usePanelLoads'
 import { getKpi } from '@/api/modules/overview'
 import { getHealthSummary, getChronicDisease, getRiskScore } from '@/api/modules/health'
 import { getDemandTrend } from '@/api/modules/service'
@@ -128,6 +140,7 @@ import { useAppStore } from '@/stores/app'
 import { grad, hexToRgba, grid, tip, donutBase, centerTitle } from '@/utils/chartOptions'
 
 const store = useAppStore()
+const { panels, run: runPanel } = usePanelLoads()
 
 const kpi = ref({})
 const summary = ref({})
@@ -141,28 +154,25 @@ const respTime = ref({})
 const watchList = ref([])
 
 /* ---------- 加载 ---------- */
-async function loadData() {
-  const [k, s, c, r, d, e, h, sd, rt] = await Promise.all([
-    getKpi(),
-    getHealthSummary(),
-    getChronicDisease(),
-    getRiskScore(),
-    getDemandTrend({ days: 30 }),
-    getTypeDist({ months: 6 }),
-    getHourDist(),
-    getDistribution(),
-    getResponseTime()
-  ])
-  kpi.value = k
-  summary.value = s
-  chronic.value = c
-  risk.value = r
-  demand.value = d
-  emergency.value = e
-  hour.value = h
-  staffDist.value = sd
-  respTime.value = rt
-  watchList.value = r.watchList || []
+const panelLoaders = {
+  kpi: () => [getKpi(), (v) => { kpi.value = v }],
+  health: () => [getHealthSummary(), (v) => { summary.value = v }],
+  chronic: () => [getChronicDisease(), (v) => { chronic.value = v }],
+  risk: () => [getRiskScore(), (v) => { risk.value = v; watchList.value = v.watchList || [] }],
+  demand: () => [getDemandTrend({ days: store.days }), (v) => { demand.value = v }],
+  emergency: () => [getTypeDist({ months: 6 }), (v) => { emergency.value = v }],
+  hours: () => [getHourDist(), (v) => { hour.value = v }],
+  staff: () => [getDistribution(), (v) => { staffDist.value = v }],
+  response: () => [getResponseTime(), (v) => { respTime.value = v }]
+}
+
+function loadPanel(key) {
+  const [request, apply] = panelLoaders[key]()
+  return runPanel(key, () => request, apply)
+}
+
+function loadData() {
+  return Promise.all(Object.keys(panelLoaders).map(loadPanel))
 }
 
 onMounted(loadData)
@@ -173,12 +183,12 @@ const kpiCards = computed(() => {
   const k = kpi.value
   if (!k.totalElders) return []
   return [
-    { label: '在册老人', value: k.totalElders, unit: '人', icon: 'user', tone: 'primary', tip: '覆盖 12 个社区', foot: '12 个社区' },
-    { label: '健康监测覆盖率', value: k.monitoredRate, unit: '%', icon: 'heart', tone: 'teal', trend: '▲ 1.8%', trendClass: 'up' },
-    { label: '今日服务人次', value: k.servedToday, unit: '人次', icon: 'service', tone: 'cyan', trend: '▲ 12.4%', trendClass: 'up' },
-    { label: '今日紧急事件', value: k.emergencyToday, unit: '件', icon: 'alert', tone: 'red', foot: '待响应 3 件', trendClass: 'down' },
-    { label: '平均响应时长', value: k.responseAvg, unit: '分钟', icon: 'clock', tone: 'amber', trend: '▼ 0.6 分钟', trendClass: 'up' },
-    { label: '服务满意度', value: k.satisfaction, unit: '分', icon: 'chart', tone: 'purple', trend: '▲ 0.2 分', trendClass: 'up' }
+    { label: '在册老人', value: k.totalElders, unit: '人', icon: 'user', tone: 'primary', tip: `高危与极高风险 ${k.highRiskCount} 人`, foot: `服务人员 ${k.totalStaff} 人` },
+    { label: '健康监测覆盖率', value: k.monitoredRate, unit: '%', icon: 'heart', tone: 'teal', tip: '纳入持续监测的老人占在册比例', foot: `异常人群占比 ${k.abnormalRate}%` },
+    { label: '今日服务人次', value: k.servedToday, unit: '人次', icon: 'service', tone: 'cyan', tip: '按工单创建时间统计', foot: `累计工单 ${k.serviceOrders} 单` },
+    { label: '今日紧急事件', value: k.emergencyToday, unit: '件', icon: 'alert', tone: 'red', tip: '含跌倒、急救与设备告警', foot: `待处置 ${k.emergencyPending} 件` },
+    { label: '平均响应时长', value: k.responseAvg, unit: '分钟', icon: 'clock', tone: 'amber', tip: '近 30 天「上报 → 到达」均值', foot: `5 分钟达标 ${k.responseRate}%` },
+    { label: '服务满意度', value: k.satisfaction, unit: '分', icon: 'chart', tone: 'purple', tip: '近 90 天评价加权均分', foot: `平均服务半径 ${k.avgServiceRadius} 米` }
   ]
 })
 

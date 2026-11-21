@@ -15,13 +15,14 @@
 </template>
 
 <script setup>
-import { onMounted } from 'vue'
+import { onBeforeUnmount, onMounted } from 'vue'
 import SideNav from './components/SideNav.vue'
 import TopBar from './components/TopBar.vue'
 import { useAppStore } from '@/stores/app'
 import { getNotices } from '@/api/modules/overview'
 
 const store = useAppStore()
+let eventAbort
 
 function onRefresh() {
   store.refreshKey++
@@ -37,14 +38,70 @@ async function loadNotices() {
   }
 }
 
-onMounted(loadNotices)
+onMounted(() => {
+  loadNotices()
+  const useMock = String(import.meta.env.VITE_USE_MOCK ?? 'true') === 'true'
+  const token = sessionStorage.getItem('ACCESS_TOKEN')
+  if (!useMock && token && typeof fetch !== 'undefined') {
+    eventAbort = new AbortController()
+    consumeEventStream(eventAbort.signal)
+  }
+})
+
+async function consumeEventStream(signal) {
+  const baseUrl = import.meta.env.VITE_API_BASE_URL || '/api/v1'
+  const token = sessionStorage.getItem('ACCESS_TOKEN')
+  const community = store.queryParams.community
+  const query = community ? `?community=${encodeURIComponent(community)}` : ''
+  let delay = 1000
+  while (!signal.aborted && token) {
+    try {
+      const response = await fetch(`${baseUrl}/emergency/stream${query}`, {
+        headers: { Authorization: `Bearer ${token}`, Accept: 'text/event-stream' },
+        signal
+      })
+      if (!response.ok || !response.body) return
+      delay = 1000
+      const reader = response.body.getReader()
+      const decoder = new TextDecoder()
+      let buffer = ''
+      while (!signal.aborted) {
+        const { value, done } = await reader.read()
+        if (done) break
+        buffer += decoder.decode(value, { stream: true })
+        const events = buffer.split('\n\n')
+        buffer = events.pop() || ''
+        for (const event of events) {
+          if (event.split('\n').some((line) => line.trim() === 'event: change')) onEmergencyChange()
+        }
+      }
+    } catch {
+      if (signal.aborted) return
+    }
+    await new Promise((resolve) => setTimeout(resolve, delay))
+    delay = Math.min(delay * 2, 30000)
+  }
+}
+
+function onEmergencyChange() {
+  store.refreshKey++
+  loadNotices()
+}
+
+onBeforeUnmount(() => eventAbort?.abort())
 </script>
 
 <style lang="scss" scoped>
 .layout {
   display: flex;
-  height: 100vh;
+  height: 100dvh;
+  min-height: 100vh;
   overflow: hidden;
+}
+
+@media (max-width: 900px) {
+  .layout { flex-direction: column; }
+  .layout__content { min-height: 0; }
 }
 
 .layout__main {

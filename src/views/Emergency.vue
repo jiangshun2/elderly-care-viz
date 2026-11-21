@@ -1,6 +1,7 @@
 <template>
   <div class="page">
     <!-- ===== 指标卡 ===== -->
+    <PanelLoadStatus :state="panels.overview" @retry="loadPanel('overview')" />
     <section class="grid-12">
       <div class="col-3" v-for="k in cards" :key="k.label">
         <StatCard :label="k.label" :value="k.value" :unit="k.unit" :icon="k.icon" :tone="k.tone" :tip-text="k.tip">
@@ -15,6 +16,7 @@
     <section class="grid-12">
       <div class="col-8">
         <PanelBox title="事件响应时长与发生量趋势" :sub="`近 ${store.days} 天`">
+          <PanelLoadStatus :state="panels.trend" :show-error="false" />
           <template #extra>
             <div class="legend-inline">
               <span><i style="background:#3a6ff0"></i>响应时长(分)</span>
@@ -22,12 +24,13 @@
               <span><i style="background:#f2a63b"></i>事件数</span>
             </div>
           </template>
-          <ChartBox :option="trendOption" height="300px" />
+          <ChartBox :option="trendOption" height="300px" :loading="panels.trend?.loading" :error="panels.trend?.error" @retry="loadPanel('trend')" />
         </PanelBox>
       </div>
       <div class="col-4">
         <PanelBox title="紧急事件类型分布" sub="近 6 个月累计">
-          <ChartBox :option="typeOption" height="300px" />
+          <PanelLoadStatus :state="panels.types" :show-error="false" />
+          <ChartBox :option="typeOption" height="300px" :loading="panels.types?.loading" :error="panels.types?.error" @retry="loadPanel('types')" />
         </PanelBox>
       </div>
     </section>
@@ -36,17 +39,20 @@
     <section class="grid-12">
       <div class="col-4">
         <PanelBox title="事件高发时段" sub="24 小时分布">
-          <ChartBox :option="hourOption" height="300px" />
+          <PanelLoadStatus :state="panels.hours" :show-error="false" />
+          <ChartBox :option="hourOption" height="300px" :loading="panels.hours?.loading" :error="panels.hours?.error" @retry="loadPanel('hours')" />
         </PanelBox>
       </div>
       <div class="col-4">
         <PanelBox title="应急处置流程转化" sub="各环节完成量">
-          <ChartBox :option="funnelOption" height="300px" />
+          <PanelLoadStatus :state="panels.funnel" :show-error="false" />
+          <ChartBox :option="funnelOption" height="300px" :loading="panels.funnel?.loading" :error="panels.funnel?.error" @retry="loadPanel('funnel')" />
         </PanelBox>
       </div>
       <div class="col-4">
         <PanelBox title="月度事件类型堆叠" sub="近 6 个月">
-          <ChartBox :option="stackOption" height="300px" />
+          <PanelLoadStatus :state="panels.types" :show-error="false" />
+          <ChartBox :option="stackOption" height="300px" :loading="panels.types?.loading" :error="panels.types?.error" @retry="loadPanel('types')" />
         </PanelBox>
       </div>
     </section>
@@ -54,8 +60,13 @@
     <!-- ===== 实时事件 ===== -->
     <section class="grid-12">
       <div class="col-12">
-        <PanelBox title="紧急事件实时处置台账" :sub="`累计 ${eventList.total || 0} 件`" flush>
+        <PanelBox title="紧急事件实时处置台账" :sub="`累计 ${eventList.total || 0} 件${eventList.overdueCount ? `，超时 ${eventList.overdueCount} 件` : ''}`" flush>
+          <PanelLoadStatus :state="panels.events" @retry="loadPanel('events')" />
           <template #extra>
+            <ExportButton type="events" fields="编号/类型/级别/状态/社区/老人/人员/上报时间/响应(分)/处置结果" />
+            <el-button v-if="canAck && pendingAcks.length" size="small" type="danger" plain @click="openAcks">
+              待确认升级 {{ pendingAcks.length }}
+            </el-button>
             <el-radio-group v-model="levelFilter" size="small">
               <el-radio-button label="">全部</el-radio-button>
               <el-radio-button label="紧急">紧急</el-radio-button>
@@ -78,17 +89,110 @@
             <el-table-column prop="trigger" label="触发方式" width="104" />
             <el-table-column prop="staff" label="处置人员" width="104" />
             <el-table-column prop="responseTime" label="响应(分)" width="94" />
-            <el-table-column label="状态" width="88">
+            <el-table-column label="状态" width="128">
               <template #default="{ row }">
                 <span class="level" :style="{ background: row.statusColor + '1a', color: row.statusColor }">{{ row.status }}</span>
+                <span v-if="row.overdue" class="overdue-tag" :title="`已超出响应时限 ${row.overdueMinutes} 分钟`">{{ overdueLabel(row.overdueMinutes) }}</span>
               </template>
             </el-table-column>
             <el-table-column prop="time" label="发生时间" width="132" />
             <el-table-column prop="result" label="处置结果" min-width="230" />
+            <el-table-column v-if="canManageEvents" label="操作" width="192" fixed="right">
+              <template #default="{ row }">
+                <el-button v-if="eventActions(row.status).length" link type="primary" @click="openEventWorkflow(row)">办理</el-button>
+                <el-button v-if="row.overdue && canEscalate" link type="danger" @click="openEscalate(row)">升级</el-button>
+                <el-button link @click="openEventHistory(row)">记录</el-button>
+              </template>
+            </el-table-column>
           </el-table>
         </PanelBox>
       </div>
     </section>
+
+    <el-dialog v-model="workflowVisible" title="紧急事件处置" width="min(560px, 94vw)" destroy-on-close>
+      <template v-if="selectedEvent">
+        <div class="workflow-context">
+          <strong>{{ selectedEvent.type }} · {{ selectedEvent.level }}</strong>
+          <span>{{ selectedEvent.elder }} · {{ selectedEvent.community }} · {{ selectedEvent.time }}</span>
+          <span>当前状态：{{ selectedEvent.status }}</span>
+        </div>
+        <el-alert v-if="isMock" title="演示模式下的处置记录只保存在当前页面内存中。" type="warning" :closable="false" show-icon />
+        <el-form label-position="top" class="workflow-form">
+          <el-form-item label="处置动作">
+            <el-select v-model="workflow.action" style="width:100%" @change="onWorkflowActionChange">
+              <el-option v-for="item in eventActions(selectedEvent.status)" :key="item.value" :label="item.label" :value="item.value" />
+            </el-select>
+          </el-form-item>
+          <el-form-item v-if="workflow.action === 'DISPATCH'" label="派遣本社区在岗人员" required>
+            <el-select v-model="workflow.staffId" placeholder="请选择处置人员" style="width:100%">
+              <el-option v-for="person in responders" :key="person.id" :label="person.name" :value="person.id" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="处理说明" required>
+            <el-input v-model="workflow.note" type="textarea" :rows="3" maxlength="500" show-word-limit placeholder="填写核实情况、现场处置或结案结果（至少 4 个字）" />
+          </el-form-item>
+        </el-form>
+      </template>
+      <template #footer>
+        <el-button @click="workflowVisible = false">取消</el-button>
+        <el-button type="primary" :loading="workflowSubmitting" :disabled="!canSubmitWorkflow" @click="submitWorkflow">确认处置</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="escalateVisible" title="升级给机构负责人" width="min(520px, 94vw)" destroy-on-close>
+      <template v-if="escalateTarget">
+        <div class="workflow-context">
+          <strong>{{ escalateTarget.type }} · {{ escalateTarget.level }}</strong>
+          <span>{{ escalateTarget.elder }} · {{ escalateTarget.community }} · {{ escalateTarget.time }}</span>
+          <span>已超时 {{ escalateTarget.overdueMinutes }} 分钟，当前状态：{{ escalateTarget.status }}</span>
+        </div>
+        <el-alert title="升级不会改变事件状态，只记录一次通知与责任转移；负责人确认送达前，这条升级会一直挂在待办里。" type="warning" :closable="false" show-icon />
+        <el-form label-position="top" class="workflow-form">
+          <el-form-item label="通知渠道" required>
+            <el-radio-group v-model="escalateForm.channel">
+              <el-radio-button label="站内" />
+              <el-radio-button label="电话" />
+              <el-radio-button label="短信" />
+            </el-radio-group>
+          </el-form-item>
+          <el-form-item label="升级原因" required>
+            <el-input v-model="escalateForm.note" type="textarea" :rows="3" maxlength="200" show-word-limit placeholder="说明超时情况与需要的支持（至少 4 个字）" />
+          </el-form-item>
+        </el-form>
+      </template>
+      <template #footer>
+        <el-button @click="escalateVisible = false">取消</el-button>
+        <el-button type="danger" :loading="escalateSubmitting" @click="submitEscalate">确认升级</el-button>
+      </template>
+    </el-dialog>
+
+    <el-drawer v-model="ackVisible" title="待确认的升级通知" size="min(520px, 94vw)">
+      <p class="ack-hint">以下升级由值班或社工发起，确认送达后才会从待办中移除。</p>
+      <div v-for="item in pendingAcks" :key="item.id" class="ack-item">
+        <div class="ack-item__head">
+          <strong>{{ item.type }} · {{ item.community }} · {{ item.elder }}</strong>
+          <span class="ack-item__time">{{ item.sentAt }}</span>
+        </div>
+        <p class="ack-item__note">{{ item.sentByName }} 通过{{ item.channel }}升级：{{ item.note }}</p>
+        <el-button size="small" type="primary" :loading="ackSubmitting" @click="confirmAck(item)">确认送达</el-button>
+      </div>
+      <el-empty v-if="!pendingAcks.length" description="暂无待确认的升级" />
+    </el-drawer>
+
+    <el-drawer v-model="historyVisible" title="事件处置记录" size="min(480px, 94vw)">
+      <div v-if="selectedEvent" class="workflow-context">
+        <strong>{{ selectedEvent.type }} · {{ selectedEvent.id }}</strong>
+        <span>{{ selectedEvent.community }} · {{ selectedEvent.time }}</span>
+      </div>
+      <el-empty v-if="!historyLoading && !history.length" description="暂无处置记录" />
+      <el-timeline v-else-if="history.length" class="event-history">
+        <el-timeline-item v-for="(item, index) in history" :key="`${item.time}-${index}`" :timestamp="item.time" placement="top">
+          <strong>{{ historyActionName(item.action) }} · {{ item.toStatus }}</strong>
+          <p>{{ item.actor }}：{{ item.note }}</p>
+        </el-timeline-item>
+      </el-timeline>
+      <el-skeleton v-if="historyLoading" :rows="4" animated />
+    </el-drawer>
   </div>
 </template>
 
@@ -96,19 +200,30 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import StatCard from '@/components/StatCard.vue'
 import PanelBox from '@/components/PanelBox.vue'
+import ExportButton from '@/components/ExportButton.vue'
 import ChartBox from '@/components/ChartBox.vue'
+import PanelLoadStatus from '@/components/PanelLoadStatus.vue'
+import { usePanelLoads } from '@/composables/usePanelLoads'
 import {
   getEmergencyOverview,
   getTypeDist,
   getHourDist,
   getHandleFunnel,
   getResponseTrend,
-  getEventList
+  getEventList,
+  getEventResponders,
+  getEventHistory,
+  applyEventAction,
+  escalateEvent,
+  getPendingEscalations,
+  ackEscalation
 } from '@/api/modules/emergency'
 import { useAppStore } from '@/stores/app'
 import { grad, hexToRgba, grid, tip, donutBase, centerTitle } from '@/utils/chartOptions'
+import { ElMessage } from 'element-plus'
 
 const store = useAppStore()
+const { panels, run: runPanel } = usePanelLoads()
 
 const overview = ref({})
 const typeDist = ref({})
@@ -118,34 +233,176 @@ const respTrend = ref({})
 const eventList = ref({ total: 0, list: [] })
 const levelFilter = ref('')
 
-async function loadData() {
-  const [o, t, h, f, r, e] = await Promise.all([
-    getEmergencyOverview(),
-    getTypeDist({ months: 6 }),
-    getHourDist(),
-    getHandleFunnel(),
-    getResponseTrend({ days: store.days }),
-    getEventList({ size: 60 })
-  ])
-  overview.value = o
-  typeDist.value = t
-  hourDist.value = h
-  funnel.value = f
-  respTrend.value = r
-  eventList.value = e
+/** 超时展示：分钟级以内的直接给分钟，超过小时/天换单位，避免出现「1919′」这种难读数字 */
+function overdueLabel(minutes) {
+  if (minutes >= 1440) return `超时 ${Math.floor(minutes / 1440)} 天`
+  if (minutes >= 60) return `超时 ${Math.floor(minutes / 60)} 小时`
+  return `超时 ${minutes} 分钟`
+}
+const isMock = String(import.meta.env.VITE_USE_MOCK ?? 'true') === 'true'
+const canManageEvents = computed(() => isMock || ['community_social_worker', 'emergency_duty'].includes(store.authorization?.role))
+const workflowVisible = ref(false)
+const workflowSubmitting = ref(false)
+const selectedEvent = ref(null)
+const responders = ref([])
+const workflow = ref({ action: '', staffId: '', note: '' })
+const historyVisible = ref(false)
+
+/* ---------- 超时升级 ---------- */
+const canEscalate = computed(() => isMock || ['community_social_worker', 'emergency_duty', 'institution_manager', 'platform_admin'].includes(store.authorization?.role))
+const canAck = computed(() => !isMock && ['institution_manager', 'platform_admin'].includes(store.authorization?.role))
+const pendingAcks = ref([])
+const escalateVisible = ref(false)
+const escalateSubmitting = ref(false)
+const escalateTarget = ref(null)
+const escalateForm = ref({ channel: '站内', note: '' })
+const ackVisible = ref(false)
+const ackSubmitting = ref(false)
+
+function openEscalate(row) {
+  escalateTarget.value = row
+  escalateForm.value = { channel: '站内', note: '' }
+  escalateVisible.value = true
 }
 
-onMounted(loadData)
-watch(() => store.refreshKey, loadData)
+async function submitEscalate() {
+  const note = escalateForm.value.note.trim()
+  if (note.length < 4) return ElMessage.warning('请填写升级原因（至少 4 个字）')
+  escalateSubmitting.value = true
+  try {
+    const res = await escalateEvent({ eventId: escalateTarget.value.id, channel: escalateForm.value.channel, note })
+    ElMessage.success(`已升级给机构负责人，事件超时 ${res.overdueMinutes} 分钟`)
+    escalateVisible.value = false
+    await loadPendingAcks()
+    loadPanel('events')
+  } catch (error) {
+    if (!error?.response) ElMessage.error('升级失败，请重试')
+  } finally {
+    escalateSubmitting.value = false
+  }
+}
+
+async function loadPendingAcks() {
+  if (!canAck.value) return
+  try {
+    const data = await getPendingEscalations()
+    pendingAcks.value = data.list || []
+  } catch {
+    pendingAcks.value = []
+  }
+}
+
+function openAcks() {
+  ackVisible.value = true
+}
+
+async function confirmAck(item) {
+  ackSubmitting.value = true
+  try {
+    await ackEscalation(item.id)
+    ElMessage.success('已确认送达')
+    await loadPendingAcks()
+  } catch {
+    /* 拦截器已提示 */
+  } finally {
+    ackSubmitting.value = false
+  }
+}
+const historyLoading = ref(false)
+const history = ref([])
+
+const ACTIONS_BY_STATUS = {
+  '待响应': [{ value: 'ACCEPT', label: '接警受理' }, { value: 'FALSE_ALARM', label: '标记误报' }, { value: 'DUPLICATE', label: '标记重复事件' }],
+  '已受理': [{ value: 'DISPATCH', label: '派遣处置人员' }, { value: 'FALSE_ALARM', label: '标记误报' }, { value: 'DUPLICATE', label: '标记重复事件' }],
+  '已派单': [{ value: 'ARRIVE', label: '登记到达现场' }],
+  '处置中': [{ value: 'CLOSE', label: '复核并结案' }]
+}
+const ACTION_NAMES = { ACCEPT: '接警受理', DISPATCH: '派遣人员', ARRIVE: '登记到达', CLOSE: '复核结案', FALSE_ALARM: '标记误报', DUPLICATE: '标记重复' }
+const eventActions = (status) => ACTIONS_BY_STATUS[status] || []
+const canSubmitWorkflow = computed(() => workflow.value.note.trim().length >= 4 && workflow.value.note.trim().length <= 500 && (workflow.value.action !== 'DISPATCH' || Boolean(workflow.value.staffId)))
+
+const panelLoaders = {
+  overview: () => [getEmergencyOverview(), (value) => { overview.value = value }],
+  types: () => [getTypeDist({ months: 6 }), (value) => { typeDist.value = value }],
+  hours: () => [getHourDist(), (value) => { hourDist.value = value }],
+  funnel: () => [getHandleFunnel(), (value) => { funnel.value = value }],
+  trend: () => [getResponseTrend({ days: store.days }), (value) => { respTrend.value = value }],
+  events: () => [getEventList({ size: 60 }), (value) => { eventList.value = value }]
+}
+
+function loadPanel(key) {
+  const [request, apply] = panelLoaders[key]()
+  return runPanel(key, () => request, apply)
+}
+
+function loadData() {
+  return Promise.all(Object.keys(panelLoaders).map(loadPanel))
+}
+
+onMounted(() => {
+  loadData()
+  loadPendingAcks()
+})
+watch(() => store.refreshKey, () => {
+  loadData()
+  loadPendingAcks()
+})
+watch(() => store.days, () => loadPanel('trend'))
+
+async function openEventWorkflow(row) {
+  selectedEvent.value = row
+  workflow.value = { action: eventActions(row.status)[0]?.value || '', staffId: '', note: '' }
+  responders.value = []
+  workflowVisible.value = true
+  if (workflow.value.action === 'DISPATCH') await loadResponders()
+}
+
+async function onWorkflowActionChange(action) {
+  workflow.value.staffId = ''
+  responders.value = []
+  if (action === 'DISPATCH') await loadResponders()
+}
+
+async function loadResponders() {
+  try { responders.value = await getEventResponders(selectedEvent.value.id) || [] }
+  catch { responders.value = [] }
+}
+
+async function submitWorkflow() {
+  if (!selectedEvent.value || !canSubmitWorkflow.value || workflowSubmitting.value) return
+  workflowSubmitting.value = true
+  try {
+    await applyEventAction(selectedEvent.value.id, { ...workflow.value, note: workflow.value.note.trim() })
+    ElMessage.success('处置记录已保存')
+    workflowVisible.value = false
+    await loadData()
+  } catch (error) {
+    ElMessage.error(error?.response?.data?.message || error?.message || '处置失败，请刷新后重试')
+  } finally {
+    workflowSubmitting.value = false
+  }
+}
+
+async function openEventHistory(row) {
+  selectedEvent.value = row
+  history.value = []
+  historyVisible.value = true
+  historyLoading.value = true
+  try { history.value = await getEventHistory(row.id) || [] }
+  catch (error) { ElMessage.error(error?.response?.data?.message || error?.message || '无法加载处置记录') }
+  finally { historyLoading.value = false }
+}
+
+const historyActionName = (action) => ACTION_NAMES[action] || action
 
 /* ---------- 指标卡 ---------- */
 const cards = computed(() => {
   const o = overview.value
   if (!o.month) return []
   return [
-    { label: '今日紧急事件', value: o.today, unit: '件', icon: 'alert', tone: 'red', tip: '含跌倒、急救、设备告警', foot: '本月累计 386 件', footColor: '#e5544b' },
-    { label: '待响应事件', value: o.pending, unit: '件', icon: 'clock', tone: 'amber', tip: '尚未完成派单的事件', foot: '需 3 分钟内响应', footColor: '#f2a63b' },
-    { label: '平均响应时长', value: o.avgResponse, unit: '分钟', icon: 'chart', tone: 'primary', tip: '告警到救援人员到达', foot: '环比下降 0.6 分钟', footColor: '#28a86b' },
+    { label: '今日紧急事件', value: o.today, unit: '件', icon: 'alert', tone: 'red', tip: '含跌倒、急救、设备告警', foot: `本月累计 ${o.month} 件`, footColor: '#e5544b' },
+    { label: '待响应事件', value: o.pending, unit: '件', icon: 'clock', tone: 'amber', tip: '待响应、已受理、已派单与处置中的合计', foot: '按分级时限督办', footColor: '#f2a63b' },
+    { label: '平均响应时长', value: o.avgResponse, unit: '分钟', icon: 'chart', tone: 'primary', tip: '告警到救援人员到达', foot: `已处置 ${o.handled} 件`, footColor: '#28a86b' },
     { label: '处置成功率', value: o.successRate, unit: '%', icon: 'heart', tone: 'green', tip: '处置完成且老人转危为安', foot: `平均处置 ${o.avgHandle} 分钟`, footColor: '#28a86b' }
   ]
 })
@@ -378,6 +635,49 @@ const filteredEvents = computed(() => {
   font-size: 11px;
   font-weight: 600;
 }
+
+.overdue-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(229, 84, 75, .12);
+  color: $red;
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.workflow-context { display: grid; gap: 6px; margin-bottom: 18px; color: $text-2; font-size: 13px; }
+.workflow-context strong { color: $text-1; font-size: 15px; }
+.workflow-form { margin-top: 16px; }
+.event-history p { margin: 6px 0 0; color: $text-2; font-size: 13px; line-height: 1.6; }
+.ack-hint { margin: 0 0 12px; font-size: 12.5px; color: $text-3; }
+
+.ack-item {
+  padding: 12px 14px;
+  margin-bottom: 10px;
+  border: 1px solid $border;
+  border-radius: 8px;
+  background: $panel-sub;
+}
+
+.ack-item__head {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+  color: $text-1;
+}
+
+.ack-item__time { flex: none; font-size: 12px; color: $text-3; }
+
+.ack-item__note {
+  margin: 6px 0 10px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: $text-2;
+}
 </style>
 
 <style lang="scss">
@@ -389,5 +689,31 @@ const filteredEvents = computed(() => {
   }
   :deep(.el-table__row td) { border-bottom-color: $border-soft; }
   :deep(.el-table__inner-wrapper::before) { background-color: $border-soft; }
+}
+.ack-hint { margin: 0 0 12px; font-size: 12.5px; color: $text-3; }
+
+.ack-item {
+  padding: 12px 14px;
+  margin-bottom: 10px;
+  border: 1px solid $border;
+  border-radius: 8px;
+  background: $panel-sub;
+}
+
+.ack-item__head {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+  color: $text-1;
+}
+
+.ack-item__time { flex: none; font-size: 12px; color: $text-3; }
+
+.ack-item__note {
+  margin: 6px 0 10px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: $text-2;
 }
 </style>

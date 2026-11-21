@@ -1,0 +1,62 @@
+server:
+  port: 8080
+  compression:
+    enabled: true
+
+spring:
+  application:
+    name: eldercare-server
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    # 数据库账号密码从环境变量读取，避免明文落盘；本地启动前设置 DB_PASSWORD 即可
+    url: jdbc:mysql://127.0.0.1:3310/eldercare?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 10000
+  jackson:
+    default-property-inclusion: always
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+  api-docs:
+    path: /v3/api-docs
+  group-configs:
+    - group: default
+      paths-to-match: /api/**
+      packages-to-scan: com.eldercare.controller
+
+knife4j:
+  enable: true
+  setting:
+    language: zh_cn
+
+logging:
+  level:
+    com.eldercare.mapper: info
+    root: info
+
+# 响应时限（分钟）：真实机构按本地预案调整，这里给演示默认值
+eldercare:
+  sla:
+    emergency:
+      urgent: { accept-minutes: 5, arrive-minutes: 15 }
+      important: { accept-minutes: 15, arrive-minutes: 30 }
+      general: { accept-minutes: 30, arrive-minutes: 60 }
+    order:
+      pending-dispatch-minutes: 30
+      pending-accept-minutes: 20
+    followup:
+      overdue-grace-days: 0

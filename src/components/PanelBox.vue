@@ -17,13 +17,15 @@
 </template>
 
 <script setup>
-defineProps({
+import { computed, provide } from 'vue'
+const props = defineProps({
   title: { type: String, default: '' },
   sub: { type: String, default: '' },
   flat: { type: Boolean, default: false },
   flush: { type: Boolean, default: false },
   showBar: { type: Boolean, default: true }
 })
+provide('panelTitle', computed(() => props.title))
 </script>
 
 <style lang="scss" scoped>

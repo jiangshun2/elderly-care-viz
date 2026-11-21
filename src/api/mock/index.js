@@ -6,6 +6,135 @@
  * ============================================================
  */
 import * as mock from './data'
+import { COMMUNITIES } from './communities'
+
+const eventOverrides = new Map()
+const eventHistory = new Map()
+const healthOverrides = new Map()
+const healthHistory = new Map()
+let mockEventRows
+let mockStaffRows
+let mockOrderRows
+let mockElderRows
+const orderOverrides = new Map()
+const orderHistory = new Map()
+const orderRequestKeys = new Map()
+const mockCreatedOrderIds = new Set()
+
+function getMockEventRows() {
+  if (!mockEventRows) mockEventRows = mock.getEmergencyList(500).list || []
+  return mockEventRows
+}
+
+function getMockStaffRows() {
+  if (!mockStaffRows) mockStaffRows = mock.getStaffList(500).list || []
+  return mockStaffRows
+}
+
+function getMockOrderRows() {
+  if (!mockOrderRows) {
+    mockOrderRows = mock.getOrderList(500).list || []
+    const seededStatuses = ['待派单', '待接单', '已接单', '服务中', '待确认']
+    for (const [index, status] of seededStatuses.entries()) {
+      const row = mockOrderRows[index]
+      if (row) mockOrderRows[index] = { ...row, priority: row.priority || '常规', note: row.note || '已记录服务需求，按安排提供服务。', scheduledTime: row.scheduledTime || '', status, statusColor: status === '待派单' ? '#f2a63b' : '#3a6ff0', staff: index === 0 ? '待分配' : row.staff }
+    }
+  }
+  return mockOrderRows
+}
+
+function getMockElderRows() {
+  if (!mockElderRows) mockElderRows = mock.getElderList(500).list || []
+  return mockElderRows
+}
+
+function orderList(params = {}) {
+  const result = { total: 18642 + mockCreatedOrderIds.size, list: getMockOrderRows().slice(0, Number(params.size) || 60).map((row) => ({ ...row, ...(orderOverrides.get(row.id) || {}) })) }
+  return filterRows(result, params)
+}
+
+function serviceSummary() {
+  const summary = mock.getServiceSummary()
+  const active = new Set(['待审核','待派单','待接单','已接单','服务中','待确认','待回访'])
+  const pendingDelta = [...orderOverrides.entries()].filter(([id]) => !mockCreatedOrderIds.has(id)).reduce((delta, [id, updated]) => {
+    const original = getMockOrderRows().find((row) => row.id === id)
+    return delta + (Number(active.has(updated.status)) - Number(active.has(original?.status)))
+  }, 0)
+  const createdPending = [...mockCreatedOrderIds].filter((id) => active.has((orderOverrides.get(id) || getMockOrderRows().find((row) => row.id === id))?.status)).length
+  return { ...summary, pending: Math.max(0, summary.pending + pendingDelta + createdPending) }
+}
+
+function createMockOrder(config, params) {
+  const body = typeof config.data === 'string' ? JSON.parse(config.data || '{}') : (config.data || {})
+  const key = String(body.requestKey || '')
+  if (key && orderRequestKeys.has(key)) return { id: orderRequestKeys.get(key) }
+  const note = String(body.note || '').trim()
+  if (note.length < 4 || note.length > 500) throw new Error('需求说明需为 4 至 500 个字符')
+  if (!body.requestKey || !body.elderId || !body.serviceType || !['紧急','优先','常规'].includes(body.priority)) throw new Error('请完整填写服务对象、服务类型和优先级')
+  if (!['上门护理','康复理疗','慢病管理','助餐助浴','健康体检','精神慰藉','助洁助行','紧急救护'].includes(body.serviceType)) throw new Error('请选择有效的服务类型')
+  const elder = getMockElderRows().find((row) => row.id === body.elderId)
+  if (!elder || (params.community && params.community !== 'all' && elder.community !== COMMUNITIES.find((c) => c.id === params.community)?.name)) throw new Error('未找到当前授权社区内的老人档案')
+  const id = `SO${Date.now().toString(36).toUpperCase()}`
+  const time = new Date().toLocaleString('zh-CN', { hour12: false })
+  const row = { id, elder: elder.name, type: body.serviceType, priority: body.priority || '常规', note, scheduledTime: body.scheduledTime || '', community: elder.community, staff: '待分配', staffId: '', status: '待审核', statusColor: '#f2a63b', time, duration: 0 }
+  getMockOrderRows().unshift(row)
+  mockCreatedOrderIds.add(id)
+  if (key) orderRequestKeys.set(key, id)
+  orderHistory.set(id, [{ action: 'CREATE', fromStatus: '新建', toStatus: '待审核', actor: '演示社工', note, time }])
+  return { id }
+}
+
+function filterRows(result, params = {}) {
+  let list = result.list || []
+  if (params.community && params.community !== 'all') {
+    const communityName = COMMUNITIES.find((item) => item.id === params.community)?.name
+    list = list.filter((row) => row.community === communityName)
+  }
+  if (params.keyword) {
+    const keyword = String(params.keyword).toLowerCase()
+    list = list.filter((row) => Object.values(row).some((value) => String(value ?? '').toLowerCase().includes(keyword)))
+  }
+  return { ...result, total: list.length, list }
+}
+
+function eventList(params = {}) {
+  const base = getMockEventRows().slice(0, Number(params.size) || 40)
+  const list = base.map((row) => ({ ...row, ...(eventOverrides.get(row.id) || {}) }))
+  return filterRows({ total: 386, list }, params)
+}
+
+function applyMockEventAction(id, config, params) {
+  const all = getMockEventRows()
+  const current = all.find((row) => row.id === id)
+  if (!current) throw new Error('未找到该事件')
+  const row = { ...current, ...(eventOverrides.get(id) || {}) }
+  const body = typeof config.data === 'string' ? JSON.parse(config.data || '{}') : (config.data || {})
+  const note = String(body.note || '').trim()
+  if (note.length < 4 || note.length > 500) throw new Error('处理说明需为 4 至 500 个字符')
+  const transitions = {
+    ACCEPT: ['待响应', '已受理'],
+    DISPATCH: ['已受理', '已派单'],
+    ARRIVE: ['已派单', '处置中'],
+    CLOSE: ['处置中', '已结案'],
+    FALSE_ALARM: [['待响应', '已受理'], '误报'],
+    DUPLICATE: [['待响应', '已受理'], '重复事件']
+  }
+  const transition = transitions[body.action]
+  const allowed = Array.isArray(transition?.[0]) ? transition[0].includes(row.status) : row.status === transition?.[0]
+  if (!allowed) throw new Error('事件状态已变化或当前状态不允许此操作，请刷新后重试')
+  const next = transition[1]
+  const updated = { status: next, statusColor: next === '已结案' ? '#28a86b' : next === '误报' || next === '重复事件' ? '#98a2b3' : '#3a6ff0', result: note }
+  if (body.action === 'DISPATCH') {
+    const responder = getMockStaffRows().find((item) => item.id === body.staffId && item.community === row.community)
+    if (!responder) throw new Error('请选择本社区的有效服务人员')
+    updated.staff = responder.name
+  }
+  eventOverrides.set(id, updated)
+  const history = eventHistory.get(id) || []
+  history.push({ action: body.action, fromStatus: row.status, toStatus: next, actor: '演示操作员', staffId: body.staffId || '', note, time: new Date().toLocaleString('zh-CN', { hour12: false }) })
+  eventHistory.set(id, history)
+  return null
+}
 
 /** 路由表：key = "get /api/v1/xxx" */
 const routes = {
@@ -20,16 +149,20 @@ const routes = {
   'get /api/v1/health/chronic-disease': () => mock.getChronicDisease(),
   'get /api/v1/health/community-compare': () => mock.getCommunityCompare(),
   'get /api/v1/health/risk-score': () => mock.getRiskScore(),
-  'get /api/v1/health/abnormal-list': (p) => mock.getAbnormalList(Number(p.size) || 60),
+  'get /api/v1/health/abnormal-list': (p) => {
+    const result = mock.getAbnormalList(Number(p.size) || 60)
+    return { ...result, list: result.list.map((row, index) => ({ ...row, abnormalId: row.abnormalId || index + 1, followupStatus: '待核实', nextFollowupDate: '', ...(healthOverrides.get(row.abnormalId || index + 1) || {}) })) }
+  },
 
   // —— 服务需求 ——
-  'get /api/v1/service/summary': () => mock.getServiceSummary(),
+  'get /api/v1/service/summary': serviceSummary,
   'get /api/v1/service/demand-trend': (p) => mock.getDemandTrend(Number(p.days) || 30),
   'get /api/v1/service/type-rank': () => mock.getServiceTypeRank(),
   'get /api/v1/service/heatmap': () => mock.getServiceHeatmap(),
   'get /api/v1/service/supply-gap': () => mock.getSupplyGap(),
   'get /api/v1/service/satisfaction': () => mock.getSatisfaction(),
-  'get /api/v1/service/order-list': (p) => mock.getOrderList(Number(p.size) || 50),
+  'get /api/v1/service/order-list': orderList,
+    'get /api/v1/service/order-candidates': (p) => filterRows({ total: getMockElderRows().length, list: getMockElderRows().map(({ id, name, age, community }) => ({ id, name, age, community })) }, p),
 
   // —— 紧急事件 ——
   'get /api/v1/emergency/overview': () => mock.getEmergencySummary(),
@@ -37,7 +170,7 @@ const routes = {
   'get /api/v1/emergency/hour-dist': () => mock.getEmergencyHourDist(),
   'get /api/v1/emergency/handle-funnel': () => mock.getHandleFunnel(),
   'get /api/v1/emergency/response-trend': (p) => mock.getEmergencyResponseTrend(Number(p.days) || 30),
-  'get /api/v1/emergency/event-list': (p) => mock.getEmergencyList(Number(p.size) || 40),
+  'get /api/v1/emergency/event-list': eventList,
 
   // —— 服务人员 ——
   'get /api/v1/staff/overview': () => mock.getStaffSummary(),
@@ -45,10 +178,10 @@ const routes = {
   'get /api/v1/staff/response-time': () => mock.getResponseTime(),
   'get /api/v1/staff/load-satisfaction': () => mock.getLoadSatisfaction(),
   'get /api/v1/staff/skill-radar': () => mock.getSkillRadar(),
-  'get /api/v1/staff/staff-list': (p) => mock.getStaffList(Number(p.size) || 50),
+  'get /api/v1/staff/staff-list': (p) => filterRows(mock.getStaffList(Number(p.size) || 50), p),
 
   // —— 老人档案 ——
-  'get /api/v1/elder/list': (p) => mock.getElderList(Number(p.size) || 60)
+  'get /api/v1/elder/list': (p) => filterRows(mock.getElderList(Number(p.size) || 60), p)
 }
 
 /** 解析 query 参数 */
@@ -77,7 +210,88 @@ export function mockAdapter(config) {
   const url = (config.url || '').replace(/\/+$/, '')
   const fullPath = `${base}${url}`
 
-  const handler = routes[`${method} ${fullPath}`] || routes[`${method} ${url}`]
+  let handler = routes[`${method} ${fullPath}`] || routes[`${method} ${url}`]
+  if (!handler && method === 'post' && /\/api\/v1\/service\/orders\/?$/.test(fullPath)) handler = () => createMockOrder(config, params)
+  const workflowMatch = fullPath.match(/\/api\/v1\/emergency\/events\/([^/]+)\/(responders|history|actions)$/)
+  if (!handler && workflowMatch) {
+    const [, eventId, resource] = workflowMatch
+    if (method === 'get' && resource === 'responders') {
+      handler = (p) => {
+        const event = getMockEventRows().find((row) => row.id === eventId)
+        if (!event) return []
+        return getMockStaffRows().filter((staff) => staff.community === event.community && staff.status === '在岗' && ['急救员', '护理员', '社区社工'].includes(staff.role)).map(({ id, name }) => ({ id, name }))
+      }
+    } else if (method === 'get' && resource === 'history') {
+      handler = () => eventHistory.get(eventId) || []
+    } else if (method === 'post' && resource === 'actions') {
+      handler = (p) => applyMockEventAction(eventId, config, p)
+    }
+  }
+  const healthMatch = fullPath.match(/\/api\/v1\/health\/abnormal\/(\d+)\/(history|actions)$/)
+  if (!handler && healthMatch) {
+    const [, rawId, resource] = healthMatch
+    const id = Number(rawId)
+    if (method === 'get' && resource === 'history') handler = () => healthHistory.get(id) || []
+    if (method === 'post' && resource === 'actions') handler = () => {
+      const body = typeof config.data === 'string' ? JSON.parse(config.data || '{}') : (config.data || {})
+      const current = healthOverrides.get(id) || { followupStatus: '待核实' }
+      const transitions = { VERIFY: ['待核实','待联系'], CONTACT: ['待联系','已联系待随访'], START: ['已联系待随访','随访中'], REFER: ['随访中','已转介'], OBSERVE: ['随访中','持续观察'], RESOLVE: [['随访中','已转介','持续观察'],'已处理'], FALSE_ALERT: [['待核实','待联系'],'误报'], DUPLICATE: [['待核实','待联系'],'重复'] }
+      const [from, to] = transitions[body.action] || []
+      const allowed = Array.isArray(from) ? from.includes(current.followupStatus) : current.followupStatus === from
+      const note = String(body.note || '').trim()
+      if (!allowed) throw new Error('随访状态已变化或当前状态不允许此操作，请刷新后重试')
+      if (note.length < 4 || note.length > 500) throw new Error('处理说明需为 4 至 500 个字符')
+      if (body.action === 'CONTACT' && !body.contactTarget) throw new Error('请选择联系对象')
+      if (body.action === 'REFER' && !String(body.referralTo || '').trim()) throw new Error('请填写转介去向')
+      if (body.action === 'OBSERVE' && !body.nextFollowupDate) throw new Error('请填写下次随访日期')
+      const updated = { ...current, followupStatus: to, nextFollowupDate: body.nextFollowupDate || '' }
+      healthOverrides.set(id, updated)
+      const history = healthHistory.get(id) || []
+      history.unshift({ action: body.action, fromStatus: current.followupStatus, toStatus: to, actor: '演示随访员', contactTarget: body.contactTarget, referralTo: body.referralTo, nextFollowupDate: body.nextFollowupDate, note, time: new Date().toLocaleString('zh-CN', { hour12: false }) })
+      healthHistory.set(id, history)
+      return null
+    }
+  }
+  const orderMatch = fullPath.match(/\/api\/v1\/service\/orders\/([^/]+)\/(staff|history|actions)$/)
+  if (!handler && orderMatch) {
+    const [, id, resource] = orderMatch
+    const order = getMockOrderRows().find((row) => row.id === id)
+    if (!order) throw new Error('未找到该工单')
+    if (method === 'get' && resource === 'staff') handler = () => getMockStaffRows().filter((staff) => staff.community === order.community && staff.status === '在岗').map(({ id: staffId, name }) => ({ id: staffId, name }))
+    if (method === 'get' && resource === 'history') handler = () => orderHistory.get(id) || []
+    if (method === 'post' && resource === 'actions') handler = () => {
+      const body = typeof config.data === 'string' ? JSON.parse(config.data || '{}') : (config.data || {})
+      const current = { ...order, ...(orderOverrides.get(id) || {}) }
+      const transitions = { APPROVE: ['待审核','待派单'], DISPATCH: ['待派单','待接单'], REASSIGN: [['待接单','已接单','待回访'],'待接单'], REJECT: ['待接单','待派单'], UNREACHABLE: [['待接单','已接单'],'待回访'], RESCHEDULE: [['待派单','待接单','已接单','待回访'],current.status], ACCEPT: ['待接单','已接单'], START: ['已接单','服务中'], COMPLETE: ['服务中','待确认'], CONFIRM: ['待确认','已完成'], CANCEL: [['待审核','待派单','待接单','已接单','待回访'],'已取消'] }
+      const [from,to] = transitions[body.action] || []
+      const allowed = Array.isArray(from) ? from.includes(current.status) : current.status === from
+      const note = String(body.note || '').trim()
+      if (!allowed) throw new Error('工单状态已变化或当前状态不允许此操作，请刷新后重试')
+      if (note.length < 4 || note.length > 500) throw new Error('处理说明需为 4 至 500 个字符')
+      let staff = current.staff
+      let staffId = body.action === 'REJECT' ? '' : (body.staffId || current.staffId)
+      if (body.action === 'UNREACHABLE' && !['待接单','已接单'].includes(current.status)) throw new Error('当前工单状态不能标记无法联系')
+      if (body.action === 'UNREACHABLE' && !['老人本人','家属','紧急联系人'].includes(body.contactTarget)) throw new Error('请选择本次联系对象')
+      if (body.action === 'UNREACHABLE' && !['电话','短信','上门'].includes(body.contactChannel)) throw new Error('请选择联系渠道')
+      if (body.action === 'UNREACHABLE' && !['无人接听','拒绝接听','号码无效','未能找到本人'].includes(body.contactOutcome)) throw new Error('请选择联系结果')
+      if (body.action === 'RESCHEDULE') {
+        const scheduled = String(body.scheduledTime || '')
+        if (!scheduled || new Date(scheduled.replace(' ', 'T')) < new Date()) throw new Error('请选择今天或之后的有效预约时间')
+        current.scheduledTime = scheduled
+      }
+      if (['DISPATCH','REASSIGN'].includes(body.action)) {
+        const candidate = getMockStaffRows().find((item) => item.id === body.staffId && item.community === current.community && item.status === '在岗')
+        if (!candidate) throw new Error('请选择本社区当前在岗的服务人员')
+        staff = candidate.name
+      }
+      if (body.action === 'REJECT') staff = '待分配'
+      orderOverrides.set(id, { ...current, status: to, staff, staffId, statusColor: to === '已完成' ? '#28a86b' : to === '已取消' ? '#98a2b3' : ['待回访','待派单'].includes(to) ? '#f2a63b' : '#3a6ff0' })
+      const history = orderHistory.get(id) || []
+      history.unshift({ action: body.action, fromStatus: current.status, toStatus: to, actor: '演示调度员', staff, contactTarget: body.contactTarget || '', contactChannel: body.contactChannel || '', contactOutcome: body.contactOutcome || '', note, time: new Date().toLocaleString('zh-CN', { hour12: false }) })
+      orderHistory.set(id, history)
+      return null
+    }
+  }
 
   return new Promise((resolve, reject) => {
     // 模拟网络延迟 120~360ms
