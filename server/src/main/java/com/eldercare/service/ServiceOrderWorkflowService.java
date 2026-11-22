@@ -19,7 +19,9 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class ServiceOrderWorkflowService {
-    private static final Set<String> MANAGERS = Set.of("community_admin");
+    /** 可登记需求与派单的岗位：社区管理员，或被授予「服务需求分析」模块的个人账号 */
+    private static final Set<String> MANAGERS = Set.of("community_admin", "personal");
+    /** 需求审核仍集中在社区管理员，避免自建自审 */
     private static final Set<String> APPROVERS = Set.of("community_admin");
     private final ServiceOrderWorkflowMapper mapper;
 
@@ -69,7 +71,7 @@ public class ServiceOrderWorkflowService {
         int changed;
         switch (action) {
             case "APPROVE" -> {
-                if(!APPROVERS.contains(actor.roleKey())) throw new BizException(403,"仅服务调度员或机构负责人可审核需求");
+                if(!APPROVERS.contains(actor.roleKey())) throw new BizException(403,"仅社区管理员可审核服务需求");
                 String creator=order.get("creatorId")==null?"":String.valueOf(order.get("creatorId"));
                 if(actor.userId().equals(creator)) throw new BizException(403,"创建人不能审核自己登记的需求");
                 to="待派单";
@@ -77,6 +79,9 @@ public class ServiceOrderWorkflowService {
             }
             case "DISPATCH" -> {
                 requireManager(actor);
+                if ("personal".equals(actor.roleKey()) && actor.userId().equals(String.valueOf(order.get("creatorId")))) {
+                    throw new BizException(403,"不能为自己登记的需求派单");
+                }
                 to = "待接单";
                 if (!"待派单".equals(from) || requestedStaff.isBlank()) throw conflict();
                 requireEligibleStaff(requestedStaff, String.valueOf(order.get("communityId")));

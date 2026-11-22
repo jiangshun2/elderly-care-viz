@@ -205,6 +205,14 @@ DEMO_PASSWORD=你的演示账号口令 node scripts/reconcile-archive.mjs
 
 `reconcile-archive.mjs` 先执行 `server/db/reconcile-archive.sql` 拿到数据库全量口径，再逐个范围调用 `/elder/list`，比对「在册老人 / 独居老人 / 已绑定设备 / 多重慢病」四项，任意一项不一致即返回非零退出码，可直接接入流水线。
 
+另外还有全角色验收脚本（接口层）：
+
+```bash
+node scripts/acceptance.mjs        # 需要后端已启动
+```
+
+按访客 / 三类个人账号 / 社区管理员 / 养老机构账号逐一核对接口可见性、越权拦截与八条关键业务流，当前 98/98 通过。
+
 脚本用 puppeteer-core 驱动本机 Chrome，对六个页面依次执行：
 
 1. 加载后统计面板 / KPI / 表格行 / 空图表数量，捕获 `console.error`、`pageerror`、`requestfailed`

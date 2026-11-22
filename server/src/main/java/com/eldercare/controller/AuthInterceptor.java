@@ -2,6 +2,7 @@ package com.eldercare.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.eldercare.common.AuthPrincipal;
+import com.eldercare.common.CommunityScopeFilter;
 import com.eldercare.common.R;
 import com.eldercare.service.AccountService;
 import com.eldercare.service.AuthService;
@@ -64,7 +65,11 @@ public class AuthInterceptor implements HandlerInterceptor {
         boolean publicConsult = "POST".equalsIgnoreCase(request.getMethod()) && "/api/v1/portal/consultations".equals(uri);
         if (publicRead || publicConsult) return true;
 
-        AuthPrincipal principal = authService.authenticate(bearerToken(request));
+        AuthPrincipal principal = (AuthPrincipal) request.getAttribute(CommunityScopeFilter.PRINCIPAL_ATTRIBUTE);
+        if (principal == null) {
+            principal = authService.authenticate(bearerToken(request));
+            request.setAttribute(CommunityScopeFilter.PRINCIPAL_ATTRIBUTE, principal);
+        }
         if (principal == null) return reject(response, 401, "登录已过期，请重新登录");
 
         String module = uri.substring("/api/v1/".length()).split("/", 2)[0];
