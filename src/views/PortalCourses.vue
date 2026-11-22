@@ -10,7 +10,7 @@
       </div>
 
       <div class="course-grid">
-        <article v-for="row in list" :key="row.id" class="course-card">
+        <router-link v-for="row in list" :key="row.id" :to="`/portal/courses/${row.id}`" class="course-card">
           <h3 class="course-card__name">{{ row.name }}</h3>
           <p class="course-card__meta">{{ row.category }} · {{ row.teacher }} · {{ row.schedule }}</p>
           <p class="course-card__meta">{{ row.place }}</p>
@@ -19,7 +19,7 @@
             <span class="course-card__price">{{ row.price ? `${row.price} 元/课时` : '公益课程' }}</span>
             <span class="course-card__seat">已报 {{ row.enrolled }}/{{ row.capacity }} 人</span>
           </div>
-        </article>
+        </router-link>
         <EmptyArt v-if="!list.length" :webp="elderArchiveWebp" :png="elderArchivePng" description="暂无课程，试试其他分类" />
       </div>
     </PanelBox>
@@ -64,6 +64,12 @@ onMounted(load)
   border: 1px solid $border;
   border-radius: 10px;
   background: $panel-sub;
+  color: inherit;
+  text-decoration: none;
+  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+
+  &:hover { transform: translateY(-2px); box-shadow: $shadow-md; border-color: rgba(18, 176, 164, .4); }
+  &:focus-visible { outline: 2px solid $primary; outline-offset: 2px; }
 }
 
 .course-card__name { margin: 0; font-size: 14.5px; color: $text-1; }

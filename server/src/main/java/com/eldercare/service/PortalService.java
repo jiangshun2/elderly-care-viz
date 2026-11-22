@@ -47,6 +47,27 @@ public class PortalService {
     }
 
     /** 门户首页概览：机构数、课程数、商品数、待审核申请数（仅社区管理员可见待审核数） */
+    /** 机构详情（仅已审核上架的机构可见） */
+    public Map<String, Object> institutionDetail(String id) {
+        Map<String, Object> row = portalMapper.selectInstitutionDetail(id);
+        if (row == null) throw new BizException(404, "机构不存在或已下架");
+        return row;
+    }
+
+    /** 课程详情 */
+    public Map<String, Object> courseDetail(String id) {
+        Map<String, Object> row = portalMapper.selectCourseDetail(id);
+        if (row == null) throw new BizException(404, "课程不存在");
+        return row;
+    }
+
+    /** 商品详情 */
+    public Map<String, Object> productDetail(String id) {
+        Map<String, Object> row = portalMapper.selectProductDetail(id);
+        if (row == null) throw new BizException(404, "商品不存在");
+        return row;
+    }
+
     public Map<String, Object> summary(boolean includePending) {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("institutions", portalMapper.countInstitutions("approved"));

@@ -17,3 +17,10 @@ export const applyInstitution = (data) => request.post('/portal/institutions', d
 export const submitConsultation = (data) => request.post('/portal/consultations', data)
 
 export const purchaseProduct = (data) => request.post('/portal/purchases', data)
+
+/* ---------- 详情 ---------- */
+export const getInstitution = (id) => request.get(`/portal/institutions/${id}`)
+
+export const getCourse = (id) => request.get(`/portal/courses/${id}`)
+
+export const getProduct = (id) => request.get(`/portal/products/${id}`)

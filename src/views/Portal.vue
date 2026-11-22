@@ -56,7 +56,7 @@
         <router-link to="/portal/institutions" class="section__more">查看全部机构 →</router-link>
       </div>
       <div class="inst-row">
-        <router-link v-for="row in institutions" :key="row.id" to="/portal/institutions" class="inst-card">
+        <router-link v-for="row in institutions" :key="row.id" :to="`/portal/institutions/${row.id}`" class="inst-card">
           <span class="inst-card__name">{{ row.name }}</span>
           <span class="inst-card__meta">{{ row.city }} · {{ row.district }} · {{ row.category }}</span>
           <span class="inst-card__foot">
@@ -78,7 +78,7 @@
         <router-link to="/portal/courses" class="section__more">查看全部课程 →</router-link>
       </div>
       <div class="course-row">
-        <router-link v-for="row in courses" :key="row.id" to="/portal/courses" class="course-card">
+        <router-link v-for="row in courses" :key="row.id" :to="`/portal/courses/${row.id}`" class="course-card">
           <span class="course-card__cat">{{ row.category }}</span>
           <span class="course-card__name">{{ row.name }}</span>
           <span class="course-card__meta">{{ row.teacher }} · {{ row.schedule }}</span>
@@ -96,7 +96,7 @@
         <router-link to="/portal/products" class="section__more">查看全部商品 →</router-link>
       </div>
       <div class="goods-row">
-        <router-link v-for="row in products" :key="row.id" to="/portal/products" class="goods-card">
+        <router-link v-for="row in products" :key="row.id" :to="`/portal/products/${row.id}`" class="goods-card">
           <span class="goods-card__cat">{{ row.category }}</span>
           <span class="goods-card__name">{{ row.name }}</span>
           <span class="goods-card__meta">{{ row.brand }} · 已售 {{ row.sales }}</span>

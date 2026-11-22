@@ -28,17 +28,20 @@
       </div>
 
       <div class="inst-grid">
-        <article v-for="row in list" :key="row.id" class="inst-card">
+        <router-link v-for="row in list" :key="row.id" :to="`/portal/institutions/${row.id}`" class="inst-card">
           <header class="inst-card__head">
             <h3 class="inst-card__name">{{ row.name }}</h3>
             <span class="inst-card__price">{{ row.priceMonth }}<small> 元/月</small></span>
           </header>
           <p class="inst-card__meta">{{ row.city }} · {{ row.district }} · {{ row.type }} / {{ row.category }} · {{ row.beds }} 床位</p>
           <p class="inst-card__intro">{{ row.intro }}</p>
-          <div class="inst-card__tags">
-            <span v-for="tag in (row.tags || '').split(',').filter(Boolean)" :key="tag" class="inst-tag">{{ tag }}</span>
+          <div class="inst-card__foot">
+            <div class="inst-card__tags">
+              <span v-for="tag in (row.tags || '').split(',').filter(Boolean)" :key="tag" class="inst-tag">{{ tag }}</span>
+            </div>
+            <span class="inst-card__more">查看详情 →</span>
           </div>
-        </article>
+        </router-link>
         <EmptyArt v-if="!list.length" :webp="communitySafeWebp" :png="communitySafePng" description="没有符合条件的养老院，换个筛选条件试试" />
       </div>
     </PanelBox>
@@ -117,11 +120,23 @@ onMounted(load)
 .inst-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
 
 .inst-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
   padding: 14px 16px;
   border: 1px solid $border;
   border-radius: 10px;
   background: $panel-sub;
+  color: inherit;
+  text-decoration: none;
+  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+
+  &:hover { transform: translateY(-2px); box-shadow: $shadow-md; border-color: rgba(58, 111, 240, .35); }
+  &:focus-visible { outline: 2px solid $primary; outline-offset: 2px; }
 }
+
+.inst-card__foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
+.inst-card__more { flex: none; font-size: 12px; color: $primary; }
 
 .inst-card__head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
 .inst-card__name { margin: 0; font-size: 14.5px; color: $text-1; }

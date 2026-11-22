@@ -37,12 +37,14 @@
 </template>
 
 <script setup>
-import { computed, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import PanelBox from '@/components/PanelBox.vue'
 import { submitConsultation } from '@/api/modules/portal'
 import { useAppStore } from '@/stores/app'
 
+const route = useRoute()
 const store = useAppStore()
 const isLoggedIn = computed(() => !!store.authorization?.role)
 const submitting = ref(false)
@@ -55,6 +57,15 @@ const faq = [
 ]
 
 const form = reactive({ contactName: '', contactPhone: '', topic: '养老咨询', content: '' })
+
+// 从机构/课程详情页带过来的咨询主题自动预填
+onMounted(() => {
+  const topic = route.query.topic
+  if (topic) {
+    form.topic = '养老咨询'
+    form.content = `我想了解：${topic}`
+  }
+})
 
 async function submit() {
   if (!form.contactName || !form.contactPhone || form.content.trim().length < 5) {

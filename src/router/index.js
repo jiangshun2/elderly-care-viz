@@ -29,16 +29,34 @@ export const routes = [
         meta: { title: '找养老院', icon: 'building', group: '养老服务', scope: 'portal', public: true }
       },
       {
+        path: 'portal/institutions/:id',
+        name: 'PortalInstitutionDetail',
+        component: () => import('@/views/PortalInstitutionDetail.vue'),
+        meta: { title: '机构详情', icon: 'building', group: '养老服务', scope: 'portal', public: true }
+      },
+      {
         path: 'portal/courses',
         name: 'PortalCourses',
         component: () => import('@/views/PortalCourses.vue'),
         meta: { title: '老年大学', icon: 'service', group: '养老服务', scope: 'portal', public: true }
       },
       {
+        path: 'portal/courses/:id',
+        name: 'PortalCourseDetail',
+        component: () => import('@/views/PortalCourseDetail.vue'),
+        meta: { title: '课程详情', icon: 'service', group: '养老服务', scope: 'portal', public: true }
+      },
+      {
         path: 'portal/products',
         name: 'PortalProducts',
         component: () => import('@/views/PortalProducts.vue'),
         meta: { title: '养老保健品', icon: 'health', group: '养老服务', scope: 'portal', public: true }
+      },
+      {
+        path: 'portal/products/:id',
+        name: 'PortalProductDetail',
+        component: () => import('@/views/PortalProductDetail.vue'),
+        meta: { title: '商品详情', icon: 'health', group: '养老服务', scope: 'portal', public: true }
       },
       {
         path: 'portal/apply',

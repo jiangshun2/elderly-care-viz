@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -37,6 +38,12 @@ public class PortalController {
         return R.ok(portalService.institutions(keyword, city, type, category, tag, minPrice, maxPrice, size));
     }
 
+    @Operation(summary = "养老机构详情")
+    @GetMapping("/institutions/{id}")
+    public R<Map<String, Object>> institutionDetail(@PathVariable String id) {
+        return R.ok(portalService.institutionDetail(id));
+    }
+
     @Operation(summary = "老年大学课程")
     @GetMapping("/courses")
     public R<Map<String, Object>> courses(@RequestParam(required = false) String category,
@@ -45,12 +52,24 @@ public class PortalController {
         return R.ok(portalService.courses(category, keyword, size));
     }
 
+    @Operation(summary = "课程详情")
+    @GetMapping("/courses/{id}")
+    public R<Map<String, Object>> courseDetail(@PathVariable String id) {
+        return R.ok(portalService.courseDetail(id));
+    }
+
     @Operation(summary = "养老保健品")
     @GetMapping("/products")
     public R<Map<String, Object>> products(@RequestParam(required = false) String category,
                                             @RequestParam(required = false) String keyword,
                                             @RequestParam(defaultValue = "60") int size) {
         return R.ok(portalService.products(category, keyword, size));
+    }
+
+    @Operation(summary = "商品详情")
+    @GetMapping("/products/{id}")
+    public R<Map<String, Object>> productDetail(@PathVariable String id) {
+        return R.ok(portalService.productDetail(id));
     }
 
     @Operation(summary = "门户概览")

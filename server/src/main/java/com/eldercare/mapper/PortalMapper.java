@@ -46,6 +46,19 @@ public interface PortalMapper {
     @Select("SELECT id FROM institution WHERE id = #{id}")
     String selectInstitutionId(@Param("id") String id);
 
+    @Select("SELECT id, name, type, category, city, district, address, beds, price_month AS priceMonth, " +
+            "tags, facilities, intro, contact_name AS contactName, contact_phone AS contactPhone, " +
+            "DATE_FORMAT(created_at,'%Y-%m-%d') AS createdAt FROM institution " +
+            "WHERE id = #{id} AND status = 'approved'")
+    Map<String, Object> selectInstitutionDetail(@Param("id") String id);
+
+    @Select("SELECT id, name, category, teacher, schedule, place, capacity, enrolled, price, intro " +
+            "FROM elder_course WHERE id = #{id}")
+    Map<String, Object> selectCourseDetail(@Param("id") String id);
+
+    @Select("SELECT id, name, category, brand, price, unit, stock, sales, intro FROM health_product WHERE id = #{id}")
+    Map<String, Object> selectProductDetail(@Param("id") String id);
+
     @Select("SELECT applicant_id FROM institution WHERE id = #{id}")
     String selectApplicant(@Param("id") String id);
 

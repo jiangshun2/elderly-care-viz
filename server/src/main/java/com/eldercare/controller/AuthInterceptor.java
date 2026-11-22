@@ -61,7 +61,9 @@ public class AuthInterceptor implements HandlerInterceptor {
         if (!uri.startsWith("/api/v1/")) return true;
         if ("/api/v1/auth/login".equals(uri) && "POST".equalsIgnoreCase(request.getMethod())) return true;
 
-        boolean publicRead = "GET".equalsIgnoreCase(request.getMethod()) && PUBLIC_PATHS.contains(uri);
+        // 门户下的 GET 全部可匿名浏览（含机构/课程/商品详情等子路径）
+        boolean publicRead = "GET".equalsIgnoreCase(request.getMethod())
+                && (PUBLIC_PATHS.contains(uri) || uri.startsWith("/api/v1/portal/"));
         boolean publicConsult = "POST".equalsIgnoreCase(request.getMethod()) && "/api/v1/portal/consultations".equals(uri);
         if (publicRead || publicConsult) return true;
 

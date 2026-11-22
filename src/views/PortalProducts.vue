@@ -10,7 +10,7 @@
       </div>
 
       <div class="product-grid">
-        <article v-for="row in list" :key="row.id" class="product-card">
+        <router-link v-for="row in list" :key="row.id" :to="`/portal/products/${row.id}`" class="product-card">
           <h3 class="product-card__name">{{ row.name }}</h3>
           <p class="product-card__meta">{{ row.category }} · {{ row.brand }}</p>
           <p class="product-card__intro">{{ row.intro }}</p>
@@ -19,7 +19,7 @@
             <span class="product-card__stock">库存 {{ row.stock }}</span>
             <el-button size="small" type="primary" :disabled="row.stock <= 0" @click="openBuy(row)">购买</el-button>
           </div>
-        </article>
+        </router-link>
         <EmptyArt v-if="!list.length" :webp="homeServiceWebp" :png="homeServicePng" description="暂无商品" />
       </div>
     </PanelBox>
@@ -112,6 +112,12 @@ onMounted(load)
   border: 1px solid $border;
   border-radius: 10px;
   background: $panel-sub;
+  color: inherit;
+  text-decoration: none;
+  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+
+  &:hover { transform: translateY(-2px); box-shadow: $shadow-md; border-color: rgba(242, 166, 59, .45); }
+  &:focus-visible { outline: 2px solid $primary; outline-offset: 2px; }
 }
 
 .product-card__name { margin: 0; font-size: 14.5px; color: $text-1; }
