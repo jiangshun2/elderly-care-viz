@@ -7,6 +7,8 @@ import com.eldercare.mapper.AuthSessionMapper;
 import com.eldercare.mapper.CommunityMapper;
 import com.eldercare.mapper.SystemUserMapper;
 import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,6 +24,7 @@ import java.util.concurrent.ConcurrentHashMap;
 @Service
 @RequiredArgsConstructor
 public class AuthService {
+    private static final Logger log = LoggerFactory.getLogger(AuthService.class);
     private static final int SESSION_HOURS = 8;
     private static final int HASH_MAX_ITERATIONS = 1_000_000;
     private final SystemUserMapper userMapper;
@@ -29,7 +32,7 @@ public class AuthService {
     private final CommunityMapper communityMapper;
     private final AccountService accountService;
     private final SecureRandom secureRandom = new SecureRandom();
-    private final Map<String, FailureWindow> loginFailures = new ConcurrentHashMap<>();
+    private final LoginAttemptService loginAttemptService;
     private static final String DUMMY_HASH = createDummyHash();
 
     @Transactional
@@ -42,19 +45,19 @@ public class AuthService {
         String accountKey = "account:" + normalizedUsername.toLowerCase(Locale.ROOT);
         String addressKey = "address:" + ip;
         long now = System.currentTimeMillis();
-        if (isLocked(accountKey, now) || isLocked(addressKey, now)) {
-            throw new IllegalArgumentException("账号或密码错误");
+        if (isLocked(accountKey) || isLocked(addressKey)) {
+            throw new IllegalArgumentException("登录失败次数过多，请稍后再试");
         }
 
         SystemUser user = userMapper.selectByUsername(normalizedUsername);
         boolean passwordMatches = verifyPassword(password, user == null ? DUMMY_HASH : user.getPasswordHash());
         if (user == null || !Boolean.TRUE.equals(user.getEnabled()) || !passwordMatches) {
-            registerFailure(accountKey, now);
-            registerFailure(addressKey, now);
+            registerFailure(accountKey);
+            registerFailure(addressKey);
             throw new IllegalArgumentException("账号或密码错误");
         }
-        loginFailures.remove(accountKey);
-        loginFailures.remove(addressKey);
+        loginAttemptService.clear(accountKey);
+        loginAttemptService.clear(addressKey);
         String token = newToken();
         LocalDateTime expiresAt = LocalDateTime.now().plusHours(SESSION_HOURS);
         AuthSession session = new AuthSession();
@@ -145,29 +148,14 @@ public class AuthService {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
-    private boolean isLocked(String key, long now) {
-        FailureWindow window = loginFailures.get(key);
-        if (window == null) return false;
-        synchronized (window) {
-            if (window.lockUntil > now) return true;
-            if (window.lockUntil != 0 || now - window.windowStarted > 15 * 60_000L) {
-                loginFailures.remove(key, window);
-                return false;
-            }
-            return false;
-        }
+    /** 是否处于锁定期：计数存在库里，多实例共享 */
+    private boolean isLocked(String scopeKey) {
+        return loginAttemptService.isLocked(scopeKey);
     }
 
-    private void registerFailure(String key, long now) {
-        FailureWindow window = loginFailures.computeIfAbsent(key, ignored -> new FailureWindow(now));
-        synchronized (window) {
-            if (now - window.windowStarted > 15 * 60_000L) {
-                window.windowStarted = now;
-                window.count = 0;
-                window.lockUntil = 0;
-            }
-            if (++window.count >= 5) window.lockUntil = now + 15 * 60_000L;
-        }
+    /** 记录一次失败并在达到阈值时锁定（独立事务，不随登录失败回滚） */
+    private void registerFailure(String scopeKey) {
+        loginAttemptService.recordFailure(scopeKey);
     }
 
     private static String createDummyHash() {
@@ -181,14 +169,6 @@ public class AuthService {
         } catch (Exception e) {
             throw new ExceptionInInitializerError(e);
         }
-    }
-
-    private static class FailureWindow {
-        private long windowStarted;
-        private int count;
-        private long lockUntil;
-
-        private FailureWindow(long windowStarted) { this.windowStarted = windowStarted; }
     }
 
     private static String sha256(String value) {

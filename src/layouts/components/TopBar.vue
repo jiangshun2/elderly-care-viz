@@ -56,7 +56,7 @@
       <!-- 待办与超时 -->
       <el-popover v-if="showTodo" placement="bottom-end" :width="304" trigger="click" popper-class="todo-pop">
         <template #reference>
-          <button type="button" class="top__btn top__todo" :class="{ 'top__todo--overdue': todo.overdue > 0 }" :aria-label="todoLabel">
+          <button type="button" class="top__btn top__todo" :class="{ 'top__todo--overdue': todo.overdue > 0 }" :aria-label="todoLabel" :title="todoLabel">
             <span class="top__todo-text">待办 {{ todo.pending }}</span>
             <span v-if="todo.overdue > 0" class="top__todo-badge">{{ todo.overdue }}</span>
           </button>
@@ -228,11 +228,21 @@ async function onLogout() {
   .top__crumb { min-width: 0; overflow: hidden; }
   .top__crumb-main, .top__crumb-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .top__right { flex-wrap: wrap; gap: 7px; }
-  .top__filter { min-width: 0; }
-  .top__select { width: min(36vw, 165px); }
-  .top__select--sm { width: 88px; }
+  .top__filter { min-width: 0; flex: 0 0 auto; }
+  .top__select { width: min(42vw, 165px); }
+  .top__select--sm { width: 92px; }
   .top__user { margin-left: auto; padding-left: 8px; }
   .top__user-info { display: none; }
+}
+
+@media (max-width: 480px) {
+  .top { padding: 8px 10px; gap: 6px; }
+  .top__right { gap: 6px; }
+  .top__filter { flex: 1 1 44%; }
+  .top__select { width: 100%; }
+  .top__select--sm { width: 100%; }
+  .top__filter-icon { display: none; }
+  .top__todo { padding: 0 7px; }
 }
 
 .top__left,

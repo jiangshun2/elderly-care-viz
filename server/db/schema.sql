@@ -19,6 +19,7 @@ DROP TABLE IF EXISTS health_product;
 DROP TABLE IF EXISTS elder_course;
 DROP TABLE IF EXISTS institution;
 DROP TABLE IF EXISTS sys_account_permission;
+DROP TABLE IF EXISTS login_attempt;
 DROP TABLE IF EXISTS audit_log;
 DROP TABLE IF EXISTS notice_delivery;
 DROP TABLE IF EXISTS notice;
@@ -423,6 +424,16 @@ CREATE TABLE audit_log (
   KEY idx_audit_user (user_id, create_time),
   KEY idx_audit_action (action, create_time)
 ) ENGINE = InnoDB COMMENT '关键操作审计日志';
+
+CREATE TABLE login_attempt (
+  scope_key      VARCHAR(96)  NOT NULL COMMENT 'account:账号 或 address:来源IP',
+  attempt_count  INT          NOT NULL DEFAULT 0 COMMENT '当前窗口内的失败次数',
+  window_started DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '计数窗口起点',
+  locked_until   DATETIME              DEFAULT NULL COMMENT '锁定截止时间',
+  updated_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (scope_key),
+  KEY idx_login_attempt_locked (locked_until)
+) ENGINE = InnoDB COMMENT '登录失败限速计数';
 
 CREATE TABLE sys_account_permission (
   user_id     VARCHAR(36) NOT NULL,
