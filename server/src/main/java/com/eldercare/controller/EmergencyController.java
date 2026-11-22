@@ -21,6 +21,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.annotation.PreDestroy;
 
 import java.io.IOException;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Executors;
@@ -29,6 +30,7 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import com.eldercare.service.FieldPolicyService;
 
 @Tag(name = "04 紧急事件监测")
 @RestController
@@ -37,6 +39,7 @@ import java.util.concurrent.atomic.AtomicReference;
 public class EmergencyController {
 
     private final EmergencyService emergencyService;
+    private final FieldPolicyService fieldPolicyService;
     private final ScheduledExecutorService streamScheduler = Executors.newScheduledThreadPool(2);
 
     @PreDestroy
@@ -119,8 +122,16 @@ public class EmergencyController {
     public R<Map<String, Object>> eventList(
             @Parameter(description = "返回条数，默认 40")
             @RequestParam(defaultValue = "40") int size,
-            @RequestParam(required = false) String community) {
-        return R.ok(emergencyService.eventList(size, community));
+            @RequestParam(required = false) String community, HttpServletRequest request) {
+        Map<String, Object> result = emergencyService.eventList(size, community);
+        AuthPrincipal principal = (AuthPrincipal) request.getAttribute(AuthInterceptor.PRINCIPAL_ATTRIBUTE);
+        String role = principal == null ? "personal" : principal.roleKey();
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> rows = (List<Map<String, Object>>) result.get("list");
+        if (rows != null) {
+            result.put("list", fieldPolicyService.filterRows(role, "event", rows));
+        }
+        return R.ok(result);
     }
 
     @Operation(summary = "查询本社区在岗应急人员")

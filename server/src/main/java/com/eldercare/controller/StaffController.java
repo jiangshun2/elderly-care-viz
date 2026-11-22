@@ -1,5 +1,6 @@
 package com.eldercare.controller;
 
+import com.eldercare.common.AuthPrincipal;
 import com.eldercare.common.R;
 import com.eldercare.service.StaffService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -11,7 +12,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
 import java.util.Map;
+import com.eldercare.service.FieldPolicyService;
+import jakarta.servlet.http.HttpServletRequest;
 
 @Tag(name = "05 人员分布与响应")
 @RestController
@@ -20,6 +24,7 @@ import java.util.Map;
 public class StaffController {
 
     private final StaffService staffService;
+    private final FieldPolicyService fieldPolicyService;
 
     @Operation(summary = "人员总览")
     @GetMapping("/overview")
@@ -56,7 +61,15 @@ public class StaffController {
     public R<Map<String, Object>> staffList(
             @Parameter(description = "返回条数，默认 50")
             @RequestParam(defaultValue = "50") int size,
-            @RequestParam(required = false) String community) {
-        return R.ok(staffService.staffList(size, community));
+            @RequestParam(required = false) String community, HttpServletRequest request) {
+        Map<String, Object> result = staffService.staffList(size, community);
+        AuthPrincipal principal = (AuthPrincipal) request.getAttribute(AuthInterceptor.PRINCIPAL_ATTRIBUTE);
+        String role = principal == null ? "personal" : principal.roleKey();
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> rows = (List<Map<String, Object>>) result.get("list");
+        if (rows != null) {
+            result.put("list", fieldPolicyService.filterRows(role, "staff", rows));
+        }
+        return R.ok(result);
     }
 }

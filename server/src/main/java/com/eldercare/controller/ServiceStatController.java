@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import jakarta.servlet.http.HttpServletRequest;
 
 import java.util.*;
+import com.eldercare.service.FieldPolicyService;
 
 @Tag(name = "03 服务需求分析")
 @RestController
@@ -28,6 +29,7 @@ import java.util.*;
 public class ServiceStatController {
 
     private final ServiceStatService serviceStatService;
+    private final FieldPolicyService fieldPolicyService;
     private final ServiceOrderWorkflowService orderWorkflowService;
 
     @Operation(summary = "搜索可登记服务的老人档案")
@@ -100,7 +102,14 @@ public class ServiceStatController {
         // 个人账号只能看到本人负责的工单，社区管理员不受限
 String staffId = principal != null && "personal".equals(principal.roleKey())
                 ? (principal.staffId() == null ? "" : principal.staffId()) : null;
-        return R.ok(serviceStatService.orderList(size, community, staffId));
+        Map<String, Object> result = serviceStatService.orderList(size, community, staffId);
+        String role = principal == null ? "personal" : principal.roleKey();
+        @SuppressWarnings("unchecked")
+        java.util.List<Map<String, Object>> rows = (java.util.List<Map<String, Object>>) result.get("list");
+        if (rows != null) {
+            result.put("list", fieldPolicyService.filterRows(role, "order", rows));
+        }
+        return R.ok(result);
     }
 
     @Operation(summary = "查询本社区在岗服务人员")

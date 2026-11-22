@@ -1,26 +1,46 @@
 <template>
   <span class="export-wrap">
-    <el-button v-if="visible" size="small" :loading="loading" @click="dialogVisible = true">导出 CSV</el-button>
-    <el-dialog v-model="dialogVisible" title="确认导出范围" width="min(520px, 94vw)">
-      <p class="tip">{{ capabilities.note || '导出会带上当前社区与时间范围；字段已按隐私规则收敛。' }}</p>
-      <div class="row"><span>数据类型</span><strong>{{ typeLabel }}</strong></div>
-      <div class="row"><span>数据范围</span><strong>{{ scopeLabel }}</strong></div>
-      <div class="row"><span>时间范围</span><strong>{{ days }} 天</strong></div>
-      <div class="row"><span>导出字段</span><strong>{{ fields }}</strong></div>
-      <div class="row"><span>上限</span><strong>{{ capabilities.maxRows || 5000 }} 行</strong></div>
-      <p class="tip tip--warn">此次导出会记录操作人、时间与范围，用于事后核对。</p>
+    <el-button v-if="visible" size="small" :loading="loading" @click="onClick">{{ isAdmin ? '导出 CSV' : '申请导出' }}</el-button>
+
+    <!-- 个人账号：提交导出申请，等待社区管理员审批 -->
+    <el-dialog v-model="dialogVisible" title="申请导出" width="min(480px, 94vw)">
+      <p class="hint">导出属于受控操作，个人账号需要提交申请并由社区管理员审批；审批通过后会给你一个 24 小时内有效的一次性下载链接。</p>
+      <el-form label-position="top">
+        <el-form-item label="数据类型" required>
+          <el-select v-model="form.type" style="width:100%">
+            <el-option label="老人健康档案" value="elders" />
+            <el-option label="服务工单" value="orders" />
+            <el-option label="紧急事件" value="events" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="导出范围">
+          <el-select v-model="form.community" clearable placeholder="默认当前授权社区" style="width:100%">
+            <el-option v-for="c in store.communityOptions" :key="c.value" :label="c.label" :value="c.value" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="时间范围">
+          <el-select v-model="form.days" style="width:100%">
+            <el-option label="近 7 天" :value="7" />
+            <el-option label="近 30 天" :value="30" />
+            <el-option label="近 90 天" :value="90" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="申请理由" required>
+          <el-input v-model="form.reason" type="textarea" :rows="3" maxlength="200" show-word-limit placeholder="说明用途，例如：向社区报送季度健康档案统计" />
+        </el-form-item>
+      </el-form>
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="loading" @click="confirm">确认导出</el-button>
+        <el-button type="primary" :loading="submitting" @click="submit">提交申请</el-button>
       </template>
     </el-dialog>
   </span>
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { downloadExport, getExportCapabilities } from '@/api/modules/exportApi'
+import { downloadExport, submitExportRequest, getExportCapabilities } from '@/api/modules/exportApi'
 import { useAppStore } from '@/stores/app'
 
 const props = defineProps({
@@ -31,18 +51,17 @@ const props = defineProps({
 const store = useAppStore()
 const dialogVisible = ref(false)
 const loading = ref(false)
+const submitting = ref(false)
+const visible = ref(false)
+const capabilities = ref({ types: [], maxRows: 5000, note: '' })
+const form = reactive({ type: props.type, community: '', days: 30, reason: '' })
+
+const typeLabel = computed(() => (capabilities.value.types || []).find((item) => item.type === props.type)?.label || props.type)
 const scopeLabel = computed(() => (store.community === 'all' ? '全部社区' : store.communityName))
 const days = computed(() => store.days)
 
-// 当前岗位能导哪些类型由后端决定，前端不写死
-const capabilities = ref({ types: [], maxRows: 5000, note: '' })
-const allowed = computed(() => capabilities.value.types || [])
-const allowedLabel = computed(() => {
-  const hit = allowed.value.find((item) => item.type === props.type)
-  return hit ? hit.label : ''
-})
-const typeLabel = computed(() => allowedLabel.value || props.type)
-const visible = computed(() => allowed.value.some((item) => item.type === props.type))
+/** 社区管理员可直接导出；个人账号走申请审批 */
+const isAdmin = computed(() => store.authorization?.role === 'community_admin')
 
 onMounted(async () => {
   try {
@@ -50,49 +69,51 @@ onMounted(async () => {
   } catch {
     capabilities.value = { types: [] }
   }
+  visible.value = true
 })
 
-async function confirm() {
+function onClick() {
+  if (isAdmin.value) {
+    doDownload()
+    return
+  }
+  form.type = props.type
+  form.community = ''
+  form.reason = ''
+  dialogVisible.value = true
+}
+
+async function doDownload() {
   loading.value = true
   try {
-    const result = await downloadExport(props.type, { days: days.value })
-    ElMessage.success(`已导出 ${result.rows} 条（${result.filename}）`)
-    dialogVisible.value = false
+    const result = await downloadExport(props.type, { days: store.days })
+    ElMessage.success(`已导出（${result.filename}）`)
   } catch (error) {
     if (!error?.response) ElMessage.error('导出失败，请重试')
   } finally {
     loading.value = false
   }
 }
+
+async function submit() {
+  if (form.reason.trim().length < 4) {
+    ElMessage.warning('请填写申请理由（至少 4 个字）')
+    return
+  }
+  submitting.value = true
+  try {
+    const result = await submitExportRequest({ ...form })
+    ElMessage.success(result.message || '申请已提交')
+    dialogVisible.value = false
+  } catch (error) {
+    if (!error?.response) ElMessage.error('提交失败，请重试')
+  } finally {
+    submitting.value = false
+  }
+}
 </script>
 
 <style lang="scss" scoped>
 .export-wrap { display: inline-flex; }
-
-.tip {
-  margin: 0 0 10px;
-  font-size: 12.5px;
-  line-height: 1.6;
-  color: $text-3;
-}
-
-.tip--warn { color: #b7791f; }
-
-.row {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 12px;
-  margin-bottom: 6px;
-  border-radius: 6px;
-  background: $panel-sub;
-  font-size: 12.5px;
-  color: $text-2;
-}
-
-.row strong {
-  font-weight: 600;
-  color: $text-1;
-  text-align: right;
-}
+.hint { margin: 0 0 12px; font-size: 12.5px; line-height: 1.7; color: $text-3; }
 </style>

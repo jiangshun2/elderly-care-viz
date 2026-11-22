@@ -12,3 +12,8 @@ export const grantAccountModules = (id, modules) => request.post(`/admin/account
 export const getApplications = (params = {}) => request.get('/admin/applications', { params })
 
 export const reviewApplication = (id, action, note) => request.post(`/admin/applications/${id}/review`, { action, note })
+
+/* ---------- 字段级权限策略 ---------- */
+export const getFieldPolicies = () => request.get('/admin/field-policies')
+
+export const updateFieldPolicy = (role, resource, allowed) => request.post('/admin/field-policies', { role, resource, allowed })

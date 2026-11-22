@@ -3,6 +3,7 @@ package com.eldercare.controller;
 import com.eldercare.common.AuthPrincipal;
 import com.eldercare.common.R;
 import com.eldercare.service.AdminService;
+import com.eldercare.service.FieldPolicyService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
@@ -25,6 +26,7 @@ import java.util.Map;
 public class AdminController {
 
     private final AdminService adminService;
+    private final FieldPolicyService fieldPolicyService;
 
     @Operation(summary = "账号列表（含个人账号已授权模块）")
     @GetMapping("/accounts")
@@ -55,6 +57,24 @@ public class AdminController {
         Object raw = payload.get("modules");
         List<String> modules = raw instanceof List<?> list ? list.stream().map(String::valueOf).toList() : List.of();
         adminService.grantModules(id, modules, principal, request);
+        return R.ok(null);
+    }
+
+    @Operation(summary = "字段级权限策略")
+    @GetMapping("/field-policies")
+    public R<Map<String, Object>> fieldPolicies() {
+        return R.ok(fieldPolicyService.policyView());
+    }
+
+    @Operation(summary = "调整字段级权限策略")
+    @PostMapping("/field-policies")
+    public R<Void> updateFieldPolicy(@RequestBody Map<String, Object> payload, HttpServletRequest request) {
+        AuthPrincipal principal = (AuthPrincipal) request.getAttribute(AuthInterceptor.PRINCIPAL_ATTRIBUTE);
+        String role = String.valueOf(payload.getOrDefault("role", ""));
+        String resource = String.valueOf(payload.getOrDefault("resource", ""));
+        Object raw = payload.get("allowed");
+        List<String> allowed = raw instanceof List<?> list ? list.stream().map(String::valueOf).toList() : List.of();
+        fieldPolicyService.update(role, resource, allowed, principal, request);
         return R.ok(null);
     }
 

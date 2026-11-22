@@ -46,7 +46,8 @@ public class AuthInterceptor implements HandlerInterceptor {
     );
 
     /** 个人账号的固定模块（门户、个人中心、待办） */
-    private static final Set<String> PERSONAL_BASE_MODULES = Set.of("portal", "my", "institution", "todo", "auth");
+    /** 个人账号固定模块：门户、个人中心、机构资料、待办，以及导出申请（直出仍需社区管理员） */
+    private static final Set<String> PERSONAL_BASE_MODULES = Set.of("portal", "my", "institution", "todo", "export", "auth");
 
     private final AuthService authService;
     private final AccountService accountService;
@@ -74,7 +75,7 @@ public class AuthInterceptor implements HandlerInterceptor {
             return reject(response, 403, "当前账号无权执行此操作或查看相关明细");
         }
         if (!"auth".equals(module) && !"portal".equals(module) && !"my".equals(module)
-                && !"institution".equals(module) && !principal.hasOrganizationScope()) {
+                && !"institution".equals(module) && !"export".equals(module) && !principal.hasOrganizationScope()) {
             String communityId = request.getParameter("community");
             if (communityId == null || !principal.communityIds().contains(communityId)) {
                 return reject(response, 403, "请选择已授权社区，或联系管理员调整数据范围");

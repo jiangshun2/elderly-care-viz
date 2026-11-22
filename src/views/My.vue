@@ -60,6 +60,29 @@
           <EmptyArt v-if="!consultations.length" :webp="emergencyResponseWebp" :png="emergencyResponsePng" description="还没有提交过咨询" />
         </el-tab-pane>
 
+        <el-tab-pane label="我的导出申请" name="exports">
+          <el-table :data="exportRequests" size="small" height="340">
+            <el-table-column label="类型" width="130">
+              <template #default="{ row }">{{ exportTypeLabel(row.type) }}</template>
+            </el-table-column>
+            <el-table-column prop="reason" label="申请理由" min-width="200" show-overflow-tooltip />
+            <el-table-column label="状态" width="110">
+              <template #default="{ row }">
+                <span class="status-tag" :class="`status-tag--${row.status}`">{{ exportStatus(row.status) }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column prop="reviewNote" label="审核意见" min-width="180" show-overflow-tooltip />
+            <el-table-column prop="createdAt" label="提交时间" width="160" />
+            <el-table-column label="操作" width="110" fixed="right">
+              <template #default="{ row }">
+                <el-button v-if="row.downloadable" link type="primary" @click="downloadApproved(row)">下载</el-button>
+                <span v-else class="muted">—</span>
+              </template>
+            </el-table-column>
+          </el-table>
+          <EmptyArt v-if="!exportRequests.length" :webp="adminAuditWebp" :png="adminAuditPng" description="还没有导出申请" />
+        </el-tab-pane>
+
         <el-tab-pane label="我的权限" name="permissions">
           <p class="hint">社区管理员为你开放的社区工作台模块，未授权的模块不会出现在导航与接口中。</p>
           <div class="perm-grid">
@@ -96,6 +119,7 @@ import PanelBox from '@/components/PanelBox.vue'
 import EmptyArt from '@/components/EmptyArt.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import { getMyInstitutions, getMyPurchases, getMyConsultations, getInstitutionProfile, updateInstitutionProfile } from '@/api/modules/my'
+import { getExportRequests, downloadApprovedExport } from '@/api/modules/exportApi'
 import { useAppStore } from '@/stores/app'
 import adminAuditWebp from '@/assets/illustrations/admin-audit.webp'
 import adminAuditPng from '@/assets/illustrations/admin-audit.png'
@@ -119,19 +143,33 @@ const moduleOptions = [
 ]
 
 const applications = ref([])
+const exportRequests = ref([])
 const purchases = ref({ total: 0, list: [] })
 const consultations = ref([])
 const instForm = reactive({ name: '', beds: 0, priceMonth: 0, tags: '', facilities: '', intro: '', contactPhone: '' })
 const saving = ref(false)
 
 const statusLabel = (status) => ({ pending: '待审核', approved: '已通过', rejected: '已驳回' }[status] || status)
+const exportStatus = (status) => ({ pending: '待审批', approved: '已通过', rejected: '已驳回', expired: '已过期' }[status] || status)
+const exportTypeLabel = (type) => ({ elders: '老人健康档案', orders: '服务工单', events: '紧急事件' }[type] || type)
+
+async function downloadApproved(row) {
+  try {
+    const result = await downloadApprovedExport(row.token)
+    ElMessage.success(`已下载（${result.filename}）`)
+    loadAll()
+  } catch (error) {
+    if (!error?.response) ElMessage.error('下载失败，请重新申请')
+  }
+}
 
 async function loadAll() {
   try {
-    const [inst, pur, cons] = await Promise.all([getMyInstitutions(), getMyPurchases(), getMyConsultations()])
+    const [inst, pur, cons, exp] = await Promise.all([getMyInstitutions(), getMyPurchases(), getMyConsultations(), getExportRequests()])
     applications.value = inst?.list || []
     purchases.value = pur || { total: 0, list: [] }
     consultations.value = cons?.list || []
+    exportRequests.value = exp?.list || []
   } catch {
     applications.value = []
   }

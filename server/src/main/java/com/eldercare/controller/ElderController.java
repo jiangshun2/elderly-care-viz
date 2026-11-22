@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import java.util.Map;
+import com.eldercare.service.FieldPolicyService;
 
 @Tag(name = "06 老人健康档案")
 @RestController
@@ -26,6 +27,7 @@ public class ElderController {
     private final ElderService elderService;
     private final AuthInterceptor authInterceptor;
     private final AuditService auditService;
+    private final FieldPolicyService fieldPolicyService;
 
     @Operation(summary = "档案列表")
     @GetMapping("/list")
@@ -39,20 +41,14 @@ public class ElderController {
             HttpServletRequest request) {
         Map<String, Object> result = elderService.list(size, community, keyword);
         AuthPrincipal principal = (AuthPrincipal) request.getAttribute(AuthInterceptor.PRINCIPAL_ATTRIBUTE);
-        boolean canViewHealthValues = principal != null && (authInterceptor.allowedModules(principal).contains("health"));
+        String role = principal == null ? "personal" : principal.roleKey();
+        // 健康随访模块授权后可额外看到体征与评分，其余字段按角色字段策略裁剪
+        List<String> extra = authInterceptor.allowedModules(principal).contains("health")
+                ? List.of("score", "sbp", "glu", "hr", "spo2") : List.of();
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> rows = (List<Map<String, Object>>) result.get("list");
         if (rows != null) {
-            for (Map<String, Object> row : rows) {
-                row.remove("address");
-                if (!canViewHealthValues) {
-                    row.remove("score");
-                    row.remove("sbp");
-                    row.remove("glu");
-                    row.remove("hr");
-                    row.remove("spo2");
-                }
-            }
+            result.put("list", fieldPolicyService.filterRows(role, "elder", rows, extra));
         }
         return R.ok(result);
     }

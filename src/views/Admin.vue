@@ -77,6 +77,56 @@
           </el-table>
         </el-tab-pane>
 
+        <!-- 导出审批 -->
+        <el-tab-pane label="导出审批" name="exports">
+          <template #extra>
+            <el-radio-group v-model="exportFilter" size="small" @change="loadExportRequests">
+              <el-radio-button label="">全部</el-radio-button>
+              <el-radio-button label="pending">待审批</el-radio-button>
+              <el-radio-button label="approved">已通过</el-radio-button>
+              <el-radio-button label="rejected">已驳回</el-radio-button>
+            </el-radio-group>
+          </template>
+          <el-table :data="exportRequests" size="small" height="420" v-loading="exportLoading">
+            <el-table-column prop="requesterName" label="申请人" width="130" />
+            <el-table-column label="类型" width="130">
+              <template #default="{ row }">{{ exportTypeLabel(row.type) }}</template>
+            </el-table-column>
+            <el-table-column prop="reason" label="申请理由" min-width="200" show-overflow-tooltip />
+            <el-table-column label="状态" width="100">
+              <template #default="{ row }">
+                <span class="status-tag" :class="`status-tag--${row.status}`">{{ exportStatus(row.status) }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column prop="rowsCount" label="行数" width="80" />
+            <el-table-column prop="createdAt" label="提交时间" width="150" />
+            <el-table-column label="操作" width="140" fixed="right">
+              <template #default="{ row }">
+                <template v-if="row.status === 'pending'">
+                  <el-button link type="primary" @click="openExportReview(row, 'approved')">通过</el-button>
+                  <el-button link type="danger" @click="openExportReview(row, 'rejected')">驳回</el-button>
+                </template>
+                <span v-else class="muted">{{ row.reviewNote || '已处理' }}</span>
+              </template>
+            </el-table-column>
+          </el-table>
+          <EmptyArt v-if="!exportRequests.length" :webp="adminAuditWebp" :png="adminAuditPng" description="暂无导出申请" />
+        </el-tab-pane>
+
+        <!-- 字段级权限 -->
+        <el-tab-pane label="字段策略" name="policies">
+          <p class="hint">按角色配置每个资源下可见的字段；接口返回前统一裁剪，未列出的字段不会下发到前端。</p>
+          <div v-for="row in policyRows" :key="row.role + row.resource" class="policy-block">
+            <div class="policy-block__head">
+              <strong>{{ row.roleLabel }} · {{ row.resourceLabel }}</strong>
+              <el-button size="small" type="primary" plain @click="savePolicy(row)">保存</el-button>
+            </div>
+            <el-checkbox-group v-model="row.allowed" class="policy-block__fields">
+              <el-checkbox v-for="field in row.fields" :key="field.key" :value="field.key" :label="field.label" />
+            </el-checkbox-group>
+          </div>
+        </el-tab-pane>
+
         <!-- 审计日志 -->
         <el-tab-pane label="审计日志" name="audit">
           <div class="filters">
@@ -124,6 +174,36 @@
       </template>
     </el-dialog>
 
+    <el-dialog v-model="exportReviewVisible" :title="exportReviewAction === 'approved' ? '通过导出申请' : '驳回导出申请'" width="min(480px, 94vw)">
+      <p class="review-target">{{ exportReviewTarget?.requesterName }} · {{ exportTypeLabel(exportReviewTarget?.type) }}</p>
+      <el-form label-position="top">
+        <el-form-item label="审核意见">
+          <el-input v-model="exportReviewNote" type="textarea" :rows="3" maxlength="200" show-word-limit
+            :placeholder="exportReviewAction === 'approved' ? '可填写审核备注' : '请说明驳回原因（会同步给申请人）'" />
+        </el-form-item>
+      </el-form>
+      <el-alert v-if="exportReviewAction === 'approved'" title="通过后会生成 CSV 并给申请人一个 24 小时内有效的一次性下载链接。" type="info" :closable="false" show-icon />
+      <template #footer>
+        <el-button @click="exportReviewVisible = false">取消</el-button>
+        <el-button :type="exportReviewAction === 'approved' ? 'primary' : 'danger'" @click="submitExportReview">确认</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="exportReviewVisible" :title="exportReviewAction === 'approved' ? '通过导出申请' : '驳回导出申请'" width="min(480px, 94vw)">
+      <p class="review-target">{{ exportReviewTarget?.requesterName }} · {{ exportTypeLabel(exportReviewTarget?.type) }}</p>
+      <el-form label-position="top">
+        <el-form-item label="审核意见">
+          <el-input v-model="exportReviewNote" type="textarea" :rows="3" maxlength="200" show-word-limit
+            :placeholder="exportReviewAction === 'approved' ? '可填写审核备注' : '请说明驳回原因（会同步给申请人）'" />
+        </el-form-item>
+      </el-form>
+      <el-alert v-if="exportReviewAction === 'approved'" title="通过后会生成 CSV 并给申请人一个 24 小时内有效的一次性下载链接。" type="info" :closable="false" show-icon />
+      <template #footer>
+        <el-button @click="exportReviewVisible = false">取消</el-button>
+        <el-button :type="exportReviewAction === 'approved' ? 'primary' : 'danger'" @click="submitExportReview">确认</el-button>
+      </template>
+    </el-dialog>
+
     <el-dialog v-model="resetVisible" title="重置口令" width="min(460px, 94vw)">
       <p class="reset-hint">口令只显示这一次，请通过安全渠道转交并提醒对方首次登录后修改。</p>
       <div class="reset-box"><span>账号</span><strong>{{ resetResult.username }}</strong></div>
@@ -141,7 +221,8 @@ import { ElMessage } from 'element-plus'
 import PanelBox from '@/components/PanelBox.vue'
 import EmptyArt from '@/components/EmptyArt.vue'
 import { getAuditList } from '@/api/modules/audit'
-import { getAccounts, setAccountEnabled, resetAccountPassword, grantAccountModules, getApplications, reviewApplication } from '@/api/modules/admin'
+import { getAccounts, setAccountEnabled, resetAccountPassword, grantAccountModules, getApplications, reviewApplication, getFieldPolicies, updateFieldPolicy } from '@/api/modules/admin'
+import { getExportRequests, reviewExportRequest } from '@/api/modules/exportApi'
 import adminAuditWebp from '@/assets/illustrations/admin-audit.webp'
 import adminAuditPng from '@/assets/illustrations/admin-audit.png'
 
@@ -166,6 +247,16 @@ const accountLoading = ref(false)
 const auditRows = ref([])
 const auditLoading = ref(false)
 const auditFilters = reactive({ action: '', keyword: '', days: 7 })
+
+const exportRequests = ref([])
+const exportFilter = ref('')
+const exportLoading = ref(false)
+const policyRows = ref([])
+const exportReviewVisible = ref(false)
+const exportReviewTarget = ref(null)
+const exportReviewAction = ref('approved')
+const exportReviewNote = ref('')
+
 
 const reviewVisible = ref(false)
 const reviewTarget = ref(null)
@@ -215,6 +306,62 @@ async function loadAudit() {
     auditLoading.value = false
   }
 }
+
+const exportTypeLabel = (type) => ({ elders: '老人健康档案', orders: '服务工单', events: '紧急事件' }[type] || type)
+const exportStatus = (status) => ({ pending: '待审批', approved: '已通过', rejected: '已驳回', expired: '已过期' }[status] || status)
+
+async function loadExportRequests() {
+  exportLoading.value = true
+  try {
+    const data = await getExportRequests({ status: exportFilter.value || undefined })
+    exportRequests.value = data?.list || []
+  } finally {
+    exportLoading.value = false
+  }
+}
+
+function openExportReview(row, action) {
+  exportReviewTarget.value = row
+  exportReviewAction.value = action
+  exportReviewNote.value = ''
+  exportReviewVisible.value = true
+}
+
+async function submitExportReview() {
+  if (exportReviewAction.value === 'rejected' && exportReviewNote.value.trim().length < 4) {
+    ElMessage.warning('驳回时请填写原因（至少 4 个字）')
+    return
+  }
+  try {
+    const result = await reviewExportRequest(exportReviewTarget.value.id, exportReviewAction.value, exportReviewNote.value)
+    ElMessage.success(result.message || '已处理')
+    exportReviewVisible.value = false
+    loadExportRequests()
+    loadAudit()
+  } catch (error) {
+    if (!error?.response) ElMessage.error('操作失败，请重试')
+  }
+}
+
+async function loadPolicies() {
+  try {
+    const data = await getFieldPolicies()
+    policyRows.value = (data?.rows || []).map((row) => ({ ...row, allowed: [...(row.allowed || [])] }))
+  } catch {
+    policyRows.value = []
+  }
+}
+
+async function savePolicy(row) {
+  try {
+    await updateFieldPolicy(row.role, row.resource, row.allowed)
+    ElMessage.success('字段策略已保存')
+    loadAudit()
+  } catch (error) {
+    if (!error?.response) ElMessage.error('保存失败，请重试')
+  }
+}
+
 
 async function toggle(row, value) {
   try {
@@ -279,6 +426,8 @@ onMounted(() => {
   loadApplications()
   loadAccounts()
   loadAudit()
+  loadExportRequests()
+  loadPolicies()
 })
 </script>
 
@@ -294,6 +443,30 @@ onMounted(() => {
 .action-tag--view_detail, .action-tag--escalate { background: rgba(242, 166, 59, .14); color: #b7791f; }
 
 .muted { color: $text-3; font-size: 12px; }
+.hint { margin: 0 0 12px; font-size: 12.5px; color: $text-3; }
+
+.policy-block {
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border: 1px solid $border;
+  border-radius: 10px;
+  background: $panel-sub;
+}
+
+.policy-block__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; font-size: 13px; color: $text-1; }
+.policy-block__fields { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.hint { margin: 0 0 12px; font-size: 12.5px; color: $text-3; }
+
+.policy-block {
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border: 1px solid $border;
+  border-radius: 10px;
+  background: $panel-sub;
+}
+
+.policy-block__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; font-size: 13px; color: $text-1; }
+.policy-block__fields { display: flex; flex-wrap: wrap; gap: 6px 18px; }
 .review-target { margin: 0 0 12px; font-size: 13px; color: $text-1; }
 .reset-hint { margin: 0 0 12px; font-size: 12.5px; color: $text-3; }
 .reset-box { display: flex; align-items: center; gap: 12px; padding: 10px 12px; margin-bottom: 8px; border: 1px solid $border; border-radius: 8px; background: $panel-sub; font-size: 13px; color: $text-2; }
