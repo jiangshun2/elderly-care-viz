@@ -221,8 +221,10 @@ const elderCandidatesLoading = ref(false)
 const createOrderForm = ref({ elderId: '', serviceType: '', priority: '常规', scheduledTime: '', note: '', requestKey: '' })
 const serviceTypes = ['上门护理','康复理疗','慢病管理','助餐助浴','健康体检','精神慰藉','助洁助行','紧急救护']
 const authProfile = (() => { try { return JSON.parse(sessionStorage.getItem('AUTH_PROFILE') || '{}') } catch { return {} } })()
-const managerRoles = ['institution_manager','community_social_worker','service_dispatcher']
-const canManageOrders = computed(() => USE_MOCK || managerRoles.includes(authProfile.role))
+// 工单管理：社区管理员，或被授予「服务需求分析」模块的个人账号
+const managerRoles = ['community_admin']
+const hasServiceModule = computed(() => store.authorization?.role === 'community_admin' || (store.authorization?.modules || []).includes('service'))
+const canManageOrders = computed(() => USE_MOCK || managerRoles.includes(authProfile.role) || hasServiceModule.value)
 
 async function openCreateOrder() {
   createOrderForm.value = { elderId: '', serviceType: '', priority: '常规', scheduledTime: '', note: '', requestKey: globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}` }
@@ -249,10 +251,12 @@ function orderActions(row) {
   if (USE_MOCK || managerRoles.includes(authProfile.role)) {
     const byStatus = { '待审核': [['CANCEL','取消']], '待派单': [['DISPATCH','派单'],['RESCHEDULE','改期'],['CANCEL','取消']], '待接单': [['REASSIGN','改派'],['RESCHEDULE','改期'],['CANCEL','取消']], '已接单': [['REASSIGN','改派'],['RESCHEDULE','改期'],['CANCEL','取消']], '待回访': [['REASSIGN','重新派单'],['RESCHEDULE','改期'],['CANCEL','取消']], '待确认': [['CONFIRM','确认完成']] }
     const actions = (byStatus[row.status] || []).map(([value,label]) => ({ value,label }))
-    if (row.status === '待审核' && (USE_MOCK || ['institution_manager','service_dispatcher'].includes(authProfile.role))) actions.unshift({ value: 'APPROVE', label: '审核通过' })
+    if (row.status === '待审核' && (USE_MOCK || managerRoles.includes(authProfile.role) || hasServiceModule.value)) actions.unshift({ value: 'APPROVE', label: '审核通过' })
     return actions
   }
-  if (authProfile.role !== 'frontline_service' || !authProfile.staffId || authProfile.staffId !== row.staffId) return []
+  // 个人账号只能操作本人负责的工单；社区管理员不受此限制
+  if (authProfile.role === 'community_admin') return []
+  if (!authProfile.staffId || authProfile.staffId !== row.staffId) return []
   const byStatus = { '待接单': [['ACCEPT','接单'],['REJECT','拒单'],['UNREACHABLE','无法联系']], '已接单': [['START','开始服务'],['UNREACHABLE','无法联系']], '服务中': [['COMPLETE','提交完成']] }
   return (byStatus[row.status] || []).map(([value,label]) => ({ value,label }))
 }

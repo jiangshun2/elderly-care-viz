@@ -84,7 +84,7 @@ public class ServiceStatController {
     public R<Map<String, Object>> satisfaction(@RequestParam(required = false) String community, HttpServletRequest request) {
         Map<String, Object> result = serviceStatService.satisfaction(community);
         AuthPrincipal principal = (AuthPrincipal) request.getAttribute(AuthInterceptor.PRINCIPAL_ATTRIBUTE);
-        if (principal != null && Set.of("platform_admin", "institution_manager", "data_analyst").contains(principal.roleKey())) {
+        if (principal != null && !Set.of("personal").contains(principal.roleKey())) {
             result.put("comments", List.of());
         }
         return R.ok(result);
@@ -97,7 +97,9 @@ public class ServiceStatController {
             @RequestParam(defaultValue = "50") int size,
             @RequestParam(required = false) String community, HttpServletRequest request) {
         AuthPrincipal principal=(AuthPrincipal)request.getAttribute(AuthInterceptor.PRINCIPAL_ATTRIBUTE);
-        String staffId="frontline_service".equals(principal.roleKey())?(principal.staffId()==null?"":principal.staffId()):null;
+        // 个人账号只能看到本人负责的工单，社区管理员不受限
+String staffId = principal != null && "personal".equals(principal.roleKey())
+                ? (principal.staffId() == null ? "" : principal.staffId()) : null;
         return R.ok(serviceStatService.orderList(size, community, staffId));
     }
 

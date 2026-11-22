@@ -36,6 +36,16 @@ export const useAppStore = defineStore('app', () => {
     })
   })
 
+  /** 当前账号可访问的模块：社区管理员全通；个人账号为固定模块 + 社区管理员分配的模块 */
+  const allowedModules = computed(() => {
+    const role = authorization.value?.role
+    if (!role) return []
+    if (role === 'community_admin') {
+      return ['overview', 'health', 'service', 'emergency', 'staff', 'elder', 'todo', 'export', 'audit', 'admin', 'portal', 'my', 'institution']
+    }
+    return ['portal', 'my', 'todo'].concat(authorization.value?.modules || [])
+  })
+
   const communityName = computed(() => {
     if (community.value === 'all') return '全部社区'
     return communityOptions.value.find((item) => item.value === community.value)?.label || '已授权社区'
@@ -62,6 +72,8 @@ export const useAppStore = defineStore('app', () => {
   /** 拉取待办与超时汇总，失败时静默降级（不影响页面其他数据） */
   async function loadTodo() {
     if (String(import.meta.env.VITE_USE_MOCK ?? 'true') === 'true') return
+    // 访客没有令牌，请求会 401 并被拦截器跳回登录页，这里直接跳过
+    if (!sessionStorage.getItem('ACCESS_TOKEN')) return
     try {
       const { getTodoSummary } = await import('@/api/modules/todo')
       const data = await getTodoSummary()
@@ -100,6 +112,7 @@ export const useAppStore = defineStore('app', () => {
     refreshKey,
     todo,
     loadTodo,
+    allowedModules,
     queryParams,
     setCommunity,
     setAuthorization,

@@ -27,6 +27,7 @@ public class AuthService {
     private final SystemUserMapper userMapper;
     private final AuthSessionMapper sessionMapper;
     private final CommunityMapper communityMapper;
+    private final AccountService accountService;
     private final SecureRandom secureRandom = new SecureRandom();
     private final Map<String, FailureWindow> loginFailures = new ConcurrentHashMap<>();
     private static final String DUMMY_HASH = createDummyHash();
@@ -109,10 +110,23 @@ public class AuthService {
         result.put("username", user.getUsername());
         result.put("displayName", user.getDisplayName());
         result.put("role", user.getRoleKey());
+        result.put("roleLabel", roleLabel(user));
         result.put("staffId", user.getStaffId());
+        result.put("institutionId", user.getInstitutionId());
         result.put("allCommunities", principal.hasOrganizationScope());
         result.put("communities", communities);
+        // 个人账号可见的社区工作台模块由社区管理员分配，前端据此渲染菜单
+        result.put("modules", "community_admin".equals(user.getRoleKey())
+                ? List.of("overview", "health", "service", "emergency", "staff", "elder")
+                : accountService.grantedModules(user.getId()));
         return result;
+    }
+
+    /** 岗位显示名：社区管理员 / 个人账号 / 养老机构账号 */
+    public String roleLabel(SystemUser user) {
+        if ("community_admin".equals(user.getRoleKey())) return "社区管理员";
+        if (user.getInstitutionId() != null && !user.getInstitutionId().isBlank()) return "养老机构账号";
+        return "个人账号";
     }
 
     private AuthPrincipal principal(SystemUser user) {
@@ -121,7 +135,8 @@ public class AuthService {
             Arrays.stream(user.getCommunityScope().split(","))
                     .map(String::trim).filter(value -> !value.isEmpty()).forEach(scope::add);
         }
-        return new AuthPrincipal(user.getId(), user.getUsername(), user.getDisplayName(), user.getRoleKey(), user.getStaffId(), Set.copyOf(scope));
+        return new AuthPrincipal(user.getId(), user.getUsername(), user.getDisplayName(), user.getRoleKey(),
+                user.getStaffId(), user.getInstitutionId(), scope);
     }
 
     private String newToken() {

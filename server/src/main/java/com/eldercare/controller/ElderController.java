@@ -24,6 +24,7 @@ import java.util.Map;
 public class ElderController {
 
     private final ElderService elderService;
+    private final AuthInterceptor authInterceptor;
     private final AuditService auditService;
 
     @Operation(summary = "档案列表")
@@ -38,7 +39,7 @@ public class ElderController {
             HttpServletRequest request) {
         Map<String, Object> result = elderService.list(size, community, keyword);
         AuthPrincipal principal = (AuthPrincipal) request.getAttribute(AuthInterceptor.PRINCIPAL_ATTRIBUTE);
-        boolean canViewHealthValues = principal != null && "health_followup".equals(principal.roleKey());
+        boolean canViewHealthValues = principal != null && (authInterceptor.allowedModules(principal).contains("health"));
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> rows = (List<Map<String, Object>>) result.get("list");
         if (rows != null) {

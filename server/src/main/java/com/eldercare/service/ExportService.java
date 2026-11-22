@@ -21,7 +21,7 @@ import java.util.Set;
 public class ExportService {
 
     private static final int MAX_ROWS = 5000;
-    private static final Set<String> ADMIN_ROLES = Set.of("platform_admin", "institution_manager");
+    private static final Set<String> ADMIN_ROLES = Set.of("community_admin");
 
     private final ExportMapper exportMapper;
     private final AuditService auditService;
@@ -38,7 +38,7 @@ public class ExportService {
         String label;
         switch (t) {
             case "elders" -> {
-                requireRole(actor, Set.of("platform_admin", "institution_manager", "community_social_worker", "health_followup", "service_dispatcher", "data_analyst"));
+                requireRole(actor, Set.of("community_admin"));
                 header.addAll(List.of("老人编号", "姓名", "性别", "年龄", "社区", "风险等级", "健康评分", "居住方式", "设备状态", "最近监测", "异常标记"));
                 for (Map<String, Object> row : exportMapper.selectElders(community, keyword, MAX_ROWS)) {
                     rows.add(List.of(
@@ -49,7 +49,7 @@ public class ExportService {
                 label = "老人档案";
             }
             case "orders" -> {
-                requireRole(actor, Set.of("platform_admin", "institution_manager", "community_social_worker", "service_dispatcher", "data_analyst"));
+                requireRole(actor, Set.of("community_admin"));
                 header.addAll(List.of("工单号", "老人", "社区", "服务类型", "优先级", "状态", "服务人员", "创建时间", "完成时间", "时长(分)"));
                 for (Map<String, Object> row : exportMapper.selectOrders(community, window, MAX_ROWS)) {
                     rows.add(List.of(
@@ -60,7 +60,7 @@ public class ExportService {
                 label = "服务工单";
             }
             case "events" -> {
-                requireRole(actor, Set.of("platform_admin", "institution_manager", "community_social_worker", "emergency_duty", "data_analyst"));
+                requireRole(actor, Set.of("community_admin"));
                 header.addAll(List.of("事件编号", "类型", "级别", "状态", "社区", "老人", "处置人员", "上报时间", "响应(分)", "处置结果"));
                 for (Map<String, Object> row : exportMapper.selectEvents(community, window, MAX_ROWS)) {
                     rows.add(List.of(
@@ -112,9 +112,9 @@ public class ExportService {
     }
 
     private static final Map<String, Set<String>> TYPE_ROLES = Map.of(
-            "elders", Set.of("platform_admin", "institution_manager", "community_social_worker", "health_followup", "service_dispatcher", "data_analyst"),
-            "orders", Set.of("platform_admin", "institution_manager", "community_social_worker", "service_dispatcher", "data_analyst"),
-            "events", Set.of("platform_admin", "institution_manager", "community_social_worker", "emergency_duty", "data_analyst")
+            "elders", Set.of("community_admin"),
+            "orders", Set.of("community_admin"),
+            "events", Set.of("community_admin")
     );
 
     private static final Map<String, String> TYPE_LABELS = Map.of(

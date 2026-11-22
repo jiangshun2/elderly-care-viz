@@ -15,6 +15,16 @@ import org.springframework.http.ResponseEntity;
 
 import java.util.Map;
 
+/**
+ * 身份认证。
+ *
+ * 角色体系（2026-11-22 重构）：
+ *   community_admin —— 社区管理员，合并原「平台运维管理员」与「机构负责人」
+ *   personal        —— 个人账号，合并原「社区社工 / 一线服务人员 / 应急值班人员」，
+ *                      社区工作台的可见模块由社区管理员按账号分配
+ *   养老机构账号     —— 个人账号的入驻申请审核通过后获得机构身份（sys_user.institution_id）
+ * 原「健康随访人员 / 服务调度员 / 数据分析质控」三个岗位已删除，对应能力改为按模块授权给个人账号。
+ */
 @Tag(name = "00 身份认证")
 @RestController
 @RequestMapping("/api/v1/auth")
@@ -39,7 +49,9 @@ public class AuthController {
             AuthPrincipal actor = new AuthPrincipal(
                     String.valueOf(user.get("id")), String.valueOf(user.get("username")),
                     String.valueOf(user.get("displayName")), String.valueOf(user.get("role")),
-                    user.get("staffId") == null ? null : String.valueOf(user.get("staffId")), java.util.Set.of());
+                    user.get("staffId") == null ? null : String.valueOf(user.get("staffId")),
+                    user.get("institutionId") == null ? null : String.valueOf(user.get("institutionId")),
+                    java.util.Set.of());
             auditService.record(actor, "LOGIN", "auth", null, null, null,
                     "登录成功（" + user.get("role") + "）", request);
             return ResponseEntity.ok(R.ok(data));

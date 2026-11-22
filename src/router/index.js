@@ -5,62 +5,111 @@ import { useAppStore } from '@/stores/app'
 
 /**
  * 路由表
- * meta.group  用于侧边栏分组
- * meta.icon   用于侧边栏图标
- * meta.title  用于页面标题 / 面包屑
+ * meta.scope     导航分组：portal 养老服务 / workspace 社区工作台 / personal 我的 / admin 社区管理
+ * meta.module    对应后端权限模块；为空表示登录即可访问
+ * meta.public    免登录访问（养老服务门户）
  */
 export const routes = [
   {
     path: '/',
     component: BasicLayout,
-    redirect: '/dashboard',
+    redirect: '/portal',
     children: [
+      // —— 养老服务门户（普通用户可浏览）——
+      {
+        path: 'portal',
+        name: 'Portal',
+        component: () => import('@/views/Portal.vue'),
+        meta: { title: '养老服务', icon: 'dashboard', group: '养老服务', scope: 'portal', public: true }
+      },
+      {
+        path: 'portal/institutions',
+        name: 'PortalInstitutions',
+        component: () => import('@/views/PortalInstitutions.vue'),
+        meta: { title: '找养老院', icon: 'building', group: '养老服务', scope: 'portal', public: true }
+      },
+      {
+        path: 'portal/courses',
+        name: 'PortalCourses',
+        component: () => import('@/views/PortalCourses.vue'),
+        meta: { title: '老年大学', icon: 'service', group: '养老服务', scope: 'portal', public: true }
+      },
+      {
+        path: 'portal/products',
+        name: 'PortalProducts',
+        component: () => import('@/views/PortalProducts.vue'),
+        meta: { title: '养老保健品', icon: 'health', group: '养老服务', scope: 'portal', public: true }
+      },
+      {
+        path: 'portal/apply',
+        name: 'PortalApply',
+        component: () => import('@/views/PortalApply.vue'),
+        meta: { title: '机构入驻', icon: 'file', group: '养老服务', scope: 'portal', public: true }
+      },
+      {
+        path: 'portal/consult',
+        name: 'PortalConsult',
+        component: () => import('@/views/PortalConsult.vue'),
+        meta: { title: '养老咨询', icon: 'bell', group: '养老服务', scope: 'portal', public: true }
+      },
+
+      // —— 社区工作台（社区管理员可见全部，个人账号按授权）——
       {
         path: 'dashboard',
         name: 'Dashboard',
         component: () => import('@/views/Dashboard.vue'),
-        meta: { title: '数据驾驶舱', icon: 'dashboard', group: '监测总览', module: 'overview' }
+        meta: { title: '数据驾驶舱', icon: 'dashboard', group: '社区工作台', module: 'overview' }
       },
       {
         path: 'health',
         name: 'Health',
         component: () => import('@/views/Health.vue'),
-        meta: { title: '健康指标分析', icon: 'health', group: '健康服务', module: 'health' }
+        meta: { title: '健康指标分析', icon: 'health', group: '社区工作台', module: 'health' }
       },
       {
         path: 'service',
         name: 'Service',
         component: () => import('@/views/Service.vue'),
-        meta: { title: '服务需求分析', icon: 'service', group: '健康服务', module: 'service' }
+        meta: { title: '服务需求分析', icon: 'service', group: '社区工作台', module: 'service' }
       },
       {
         path: 'emergency',
         name: 'Emergency',
         component: () => import('@/views/Emergency.vue'),
-        meta: { title: '紧急事件监测', icon: 'emergency', group: '应急处置', module: 'emergency' }
+        meta: { title: '紧急事件监测', icon: 'emergency', group: '社区工作台', module: 'emergency' }
       },
       {
         path: 'staff',
         name: 'Staff',
         component: () => import('@/views/Staff.vue'),
-        meta: { title: '人员分布与响应', icon: 'staff', group: '应急处置', module: 'staff' }
+        meta: { title: '人员分布与响应', icon: 'staff', group: '社区工作台', module: 'staff' }
       },
       {
         path: 'archive',
         name: 'Archive',
         component: () => import('@/views/Archive.vue'),
-        meta: { title: '老人健康档案', icon: 'archive', group: '基础数据', module: 'elder' }
+        meta: { title: '老人健康档案', icon: 'archive', group: '社区工作台', module: 'elder' }
       },
+
+      // —— 个人中心 ——
+      {
+        path: 'my',
+        name: 'My',
+        component: () => import('@/views/My.vue'),
+        meta: { title: '个人中心', icon: 'user', group: '我的', module: 'my' }
+      },
+
+      // —— 社区管理（仅社区管理员）——
       {
         path: 'admin',
         name: 'Admin',
         component: () => import('@/views/Admin.vue'),
-        meta: { title: '系统管理', icon: 'building', group: '基础数据', module: 'audit' }
+        meta: { title: '社区管理', icon: 'shield', group: '社区管理', module: 'admin' }
       }
     ]
   },
   { path: '/login', name: 'Login', component: () => import('@/views/Login.vue'), meta: { title: '登录' } },
-  { path: '/:pathMatch(.*)*', redirect: '/dashboard' }
+  { path: '/:pathMatch(.*)*', redirect: '/portal' }
 ]
 
 const router = createRouter({
@@ -69,45 +118,49 @@ const router = createRouter({
   scrollBehavior: () => ({ top: 0 })
 })
 
-export const ROLE_MODULES = {
-  platform_admin: ['overview', 'health', 'service', 'emergency', 'staff', 'elder', 'audit'],
-  institution_manager: ['overview', 'health', 'service', 'emergency', 'staff', 'elder', 'audit'],
-  community_social_worker: ['overview', 'service', 'emergency', 'elder'],
-  health_followup: ['overview', 'health', 'emergency', 'elder'],
-  service_dispatcher: ['overview', 'service', 'staff', 'elder'],
-  frontline_service: ['service'],
-  emergency_duty: ['overview', 'emergency', 'elder'],
-  data_analyst: ['overview', 'health', 'service', 'emergency', 'staff']
-}
-const ROLE_HOME = {
-  frontline_service: '/service',
-  health_followup: '/health',
-  service_dispatcher: '/service',
-  emergency_duty: '/emergency',
-  community_social_worker: '/dashboard',
-  data_analyst: '/dashboard',
-  institution_manager: '/dashboard',
-  platform_admin: '/dashboard'
+/** 社区管理员可见全部社区工作台模块 */
+export const ADMIN_MODULES = ['overview', 'health', 'service', 'emergency', 'staff', 'elder']
+
+/** 不同身份的默认首页 */
+export const ROLE_HOME = {
+  community_admin: '/dashboard',
+  personal: '/my'
 }
 
 router.beforeEach((to) => {
   if (USE_MOCK) return to.name === 'Login' ? { name: 'Dashboard' } : true
   const token = sessionStorage.getItem('ACCESS_TOKEN')
-  if (!token) return to.name === 'Login' ? true : { name: 'Login', query: { redirect: to.fullPath } }
+  const isPublic = to.meta?.public === true
+
+  if (!token) {
+    if (isPublic) return true
+    return to.name === 'Login' ? true : { name: 'Login', query: { redirect: to.fullPath } }
+  }
+
   let profile
   try { profile = JSON.parse(sessionStorage.getItem('AUTH_PROFILE') || 'null') } catch { profile = null }
   if (!profile) return { name: 'Login' }
   useAppStore().setAuthorization(profile)
-  const home = ROLE_HOME[profile.role] || '/dashboard'
-  if (to.name === 'Login') return home
-  const module = to.meta.module
-  if (module && !(ROLE_MODULES[profile.role] || []).includes(module)) return home
+
+  if (to.name === 'Login') {
+    return ROLE_HOME[profile.role] || '/portal'
+  }
+
+  const module = to.meta?.module
+  if (!module) return true
+  // 社区管理员全通；个人账号按社区管理员分配的模块放行
+  const allowed = profile.role === 'community_admin'
+    ? ADMIN_MODULES.concat(['my', 'admin', 'portal'])
+    : ['my', 'portal'].concat(profile.modules || [])
+  if (!allowed.includes(module)) {
+    return { name: 'My' }
+  }
   return true
 })
 
 router.afterEach((to) => {
   document.title =
-    (to.meta.title ? to.meta.title + ' · ' : '') + '社区养老服务与健康监测可视化系统'
+    (to.meta.title ? to.meta.title + ' · ' : '') + '社区养老服务平台'
 })
 
 export default router

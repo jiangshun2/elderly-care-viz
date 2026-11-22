@@ -256,7 +256,9 @@ function overdueLabel(minutes) {
   return `超时 ${minutes} 分钟`
 }
 const isMock = String(import.meta.env.VITE_USE_MOCK ?? 'true') === 'true'
-const canManageEvents = computed(() => isMock || ['community_social_worker', 'emergency_duty'].includes(store.authorization?.role))
+// 事件办理：社区管理员直接可办；个人账号需被授予「紧急事件监测」模块
+const hasEmergencyModule = computed(() => store.authorization?.role === 'community_admin' || (store.authorization?.modules || []).includes('emergency'))
+const canManageEvents = computed(() => isMock || hasEmergencyModule.value)
 const workflowVisible = ref(false)
 const workflowSubmitting = ref(false)
 const selectedEvent = ref(null)
@@ -265,8 +267,8 @@ const workflow = ref({ action: '', staffId: '', note: '' })
 const historyVisible = ref(false)
 
 /* ---------- 超时升级 ---------- */
-const canEscalate = computed(() => isMock || ['community_social_worker', 'emergency_duty', 'institution_manager', 'platform_admin'].includes(store.authorization?.role))
-const canAck = computed(() => !isMock && ['institution_manager', 'platform_admin'].includes(store.authorization?.role))
+const canEscalate = computed(() => isMock || hasEmergencyModule.value)
+const canAck = computed(() => !isMock && store.authorization?.role === 'community_admin')
 const pendingAcks = ref([])
 const escalateVisible = ref(false)
 const escalateSubmitting = ref(false)

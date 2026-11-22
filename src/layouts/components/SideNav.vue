@@ -16,7 +16,7 @@
 
     <nav id="primary-navigation" class="side__nav" aria-label="主导航">
       <template v-for="group in groups" :key="group.name">
-        <div class="side__group" v-show="!collapsed">{{ group.name }}</div>
+        <div class="side__group" v-show="!collapsed">{{ group.label }}</div>
         <router-link
           v-for="route in group.items"
           :key="route.path"
@@ -34,11 +34,16 @@
       </template>
     </nav>
 
+    <router-link v-if="!isLoggedIn" to="/login" class="side__item side__item--login">
+      <AppIcon name="user" :size="18" />
+      <span class="side__text" v-show="!collapsed">登录 / 注册</span>
+    </router-link>
+
     <div class="side__footer" v-show="!collapsed">
-      <div class="side__version">v1.0.0 · 前后端联调版</div>
+      <div class="side__version">v1.1.0 · 养老服务平台</div>
       <div class="side__status">
         <span class="side__pulse"></span>
-        数据服务运行中
+        {{ isLoggedIn ? '服务运行中' : '访客浏览模式' }}
       </div>
     </div>
   </aside>
@@ -49,36 +54,52 @@ import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import { useAppStore } from '@/stores/app'
-import { ROLE_MODULES } from '@/router'
 
 const router = useRouter()
 const store = useAppStore()
 const collapsed = computed(() => store.collapsed)
 const mobileOpen = ref(false)
 
-const roleModules = computed(() => {
-  const role = store.authorization?.role
-  if (!role) return null
-  return ROLE_MODULES[role] || []
-})
+const SCOPE_LABELS = {
+  portal: '养老服务',
+  workspace: '社区工作台',
+  personal: '我的',
+  admin: '社区管理'
+}
+
+const isLoggedIn = computed(() => !!store.authorization?.role)
+const role = computed(() => store.authorization?.role || '')
+const grantedModules = computed(() => store.authorization?.modules || [])
+
+/** 社区管理员可见全部工作台模块；个人账号按社区管理员分配的模块显示 */
+function canSee(route) {
+  if (route.meta.scope === 'portal') return true
+  if (!isLoggedIn.value) return false
+  if (route.meta.scope === 'admin') return role.value === 'community_admin'
+  if (route.meta.scope === 'personal') return true
+  if (route.meta.module) {
+    return role.value === 'community_admin' || grantedModules.value.includes(route.meta.module)
+  }
+  return true
+}
 
 const groups = computed(() => {
   const map = new Map()
   router.options.routes.forEach((r) => {
     const children = r.children && r.children.length ? r.children : r.meta ? [r] : []
     children.forEach((item) => {
-      // 没有分组的页面（如登录页）不进导航
       if (!item.meta || !item.meta.group) return
-      // 按岗位过滤导航，避免点进去又被路由守卫弹回来
-      if (roleModules.value && item.meta.module && !roleModules.value.includes(item.meta.module)) return
-      const g = item.meta.group || '其他'
-      if (!map.has(g)) map.set(g, [])
-      // 生成完整路径（父级为 '/' 时不重复拼接）
+      if (!canSee(item)) return
+      const scope = item.meta.scope || 'workspace'
+      if (!map.has(scope)) map.set(scope, [])
       const parent = r.path === '/' ? '' : r.path
-      map.get(g).push({ ...item, path: `${parent}/${item.path}`.replace(/\/+/g, '/') })
+      map.get(scope).push({ ...item, path: `${parent}/${item.path}`.replace(/\/+/g, '/') })
     })
   })
-  return [...map.entries()].map(([name, items]) => ({ name, items }))
+  const order = ['portal', 'workspace', 'personal', 'admin']
+  return order
+    .filter((scope) => map.has(scope))
+    .map((scope) => ({ key: scope, label: SCOPE_LABELS[scope] || scope, items: map.get(scope) }))
 })
 </script>
 

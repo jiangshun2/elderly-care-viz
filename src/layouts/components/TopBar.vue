@@ -15,7 +15,8 @@
     </div>
 
     <div class="top__right">
-      <!-- 社区筛选 -->
+      <!-- 社区筛选（访客无社区范围，隐藏） -->
+      <template v-if="isLoggedIn">
       <div class="top__filter">
         <AppIcon name="building" :size="15" class="top__filter-icon" />
         <el-select
@@ -35,8 +36,10 @@
         </el-select>
       </div>
 
-      <!-- 时间范围 -->
-      <div class="top__filter">
+      </template>
+
+      <!-- 时间范围（访客无时间口径，隐藏） -->
+      <div class="top__filter" v-if="isLoggedIn">
         <AppIcon name="calendar" :size="15" class="top__filter-icon" />
         <el-select v-model="days" size="small" class="top__select top__select--sm" @change="onDaysChange">
           <el-option label="近 7 天" :value="7" />
@@ -110,12 +113,15 @@
 
       <!-- 用户 -->
       <div class="top__user">
-        <div class="top__avatar">管</div>
-        <div class="top__user-info">
-          <div class="top__user-name">{{ userName }}</div>
-          <div class="top__user-role">{{ roleName }}</div>
-        </div>
-        <button v-if="!isMock" type="button" class="top__logout" @click="onLogout">退出</button>
+        <template v-if="isLoggedIn">
+          <div class="top__avatar">{{ userInitial }}</div>
+          <div class="top__user-info">
+            <div class="top__user-name">{{ userName }}</div>
+            <div class="top__user-role">{{ roleName }}</div>
+          </div>
+          <button v-if="!isMock" type="button" class="top__logout" @click="onLogout">退出</button>
+        </template>
+        <el-button v-else type="primary" size="small" @click="router.push('/login')">登录</el-button>
       </div>
     </div>
   </header>
@@ -136,9 +142,11 @@ const router = useRouter()
 const store = useAppStore()
 const isMock = String(import.meta.env.VITE_USE_MOCK ?? 'true') === 'true'
 const profile = ref(readProfile())
-const userName = computed(() => profile.value?.displayName || '社区工作人员')
-const ROLE_NAMES = { platform_admin: '平台运维管理员', institution_manager: '机构负责人', community_social_worker: '社区社工', health_followup: '健康随访人员', service_dispatcher: '服务调度员', frontline_service: '一线服务人员', emergency_duty: '应急值班人员', data_analyst: '数据分析/质控' }
-const roleName = computed(() => ROLE_NAMES[profile.value?.role] || '演示账号')
+const isLoggedIn = computed(() => !!profile.value?.role)
+const userName = computed(() => profile.value?.displayName || '访客')
+const userInitial = computed(() => (profile.value?.displayName || '访客').slice(0, 1))
+const ROLE_NAMES = { community_admin: '社区管理员', personal: '个人账号' }
+const roleName = computed(() => profile.value?.roleLabel || ROLE_NAMES[profile.value?.role] || '访客')
 const mockHint = computed(() => store.community === 'all'
   ? '当前展示固定种子的模拟数据，仅用于功能演示。'
   : '模拟图表仍为全局样本；老人、工单、事件和人员列表可按社区筛选，图表数值不代表该社区。')
@@ -156,7 +164,7 @@ const slaHint = computed(() => {
   return `紧急 ${s['紧急']?.受理 ?? 5} 分钟受理 / ${s['紧急']?.到场 ?? 15} 分钟到场；待派单超 ${s['待派单'] ?? 30} 分钟`
 })
 
-const loadTodo = () => store.loadTodo()
+const loadTodo = () => (isLoggedIn.value ? store.loadTodo() : null)
 
 function goTodo(path) {
   router.push(path)

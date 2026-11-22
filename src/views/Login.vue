@@ -63,7 +63,8 @@ async function submit() {
     sessionStorage.setItem('ACCESS_TOKEN', result.accessToken)
     sessionStorage.setItem('AUTH_PROFILE', JSON.stringify(result.user))
     store.setAuthorization(result.user)
-    const home = { frontline_service: '/service', health_followup: '/health', service_dispatcher: '/service', emergency_duty: '/emergency' }[result.user.role] || '/dashboard'
+    // 社区管理员进工作台；个人账号进个人中心
+    const home = result.user.role === 'community_admin' ? '/dashboard' : '/my'
     await router.replace(home)
   } catch (cause) {
     error.value = cause?.response?.data?.message || cause?.message || '登录失败，请稍后重试。'

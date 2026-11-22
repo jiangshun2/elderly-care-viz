@@ -30,6 +30,9 @@ function onRefresh() {
 }
 
 async function loadNotices() {
+  // 访客没有令牌、或账号未被授予「数据驾驶舱」模块时跳过，避免 401/403 把页面弹回登录页
+  if (!sessionStorage.getItem('ACCESS_TOKEN')) return
+  if (!store.allowedModules.includes('overview')) return
   try {
     const res = await getNotices()
     store.setNotices(res)
@@ -42,7 +45,8 @@ onMounted(() => {
   loadNotices()
   const useMock = String(import.meta.env.VITE_USE_MOCK ?? 'true') === 'true'
   const token = sessionStorage.getItem('ACCESS_TOKEN')
-  if (!useMock && token && typeof fetch !== 'undefined') {
+  // 事件流属于「紧急事件监测」模块，未获授权的账号不建立连接，避免无意义的 403
+  if (!useMock && token && typeof fetch !== 'undefined' && store.allowedModules.includes('emergency')) {
     eventAbort = new AbortController()
     consumeEventStream(eventAbort.signal)
   }

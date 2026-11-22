@@ -624,6 +624,82 @@ const noticeSeed = [
 ]
 noticeSeed.forEach(([level, title, mins]) => notices.push([level, title, dt(addMin(new Date(), -mins))]))
 
+/* ---------------- 10. 养老服务门户数据（养老机构 / 老年大学 / 养老保健品） ---------------- */
+const PORTAL_CITIES = [
+  ['杭州市', '西湖区'], ['杭州市', '拱墅区'], ['杭州市', '滨江区'], ['杭州市', '余杭区'],
+  ['上海市', '徐汇区'], ['上海市', '杨浦区'], ['上海市', '浦东新区'], ['上海市', '静安区'],
+  ['北京市', '海淀区'], ['北京市', '朝阳区'], ['北京市', '西城区'], ['北京市', '通州区'],
+  ['苏州市', '姑苏区'], ['苏州市', '相城区'], ['南京市', '鼓楼区'], ['成都市', '锦江区']
+]
+const INST_TYPES = ['民办', '民办非', '公办民营']
+const INST_CATEGORIES = ['老年公寓', '社区照料中心', '综合性养老机构', '护理院']
+const INST_TAG_POOL = ['高端养老院', '医养结合', '失能老人护理', '医保定点', '连锁品牌', '可试住体验', '候鸟旅居', '适老化改造']
+const INST_NAME_A = ['颐养', '康和', '长青', '安和', '松鹤', '福寿', '怡养', '夕阳红', '悦享', '慈孝']
+const INST_NAME_B = ['社区养老服务中心', '老年公寓', '照护中心', '颐养院', '康养中心', '日间照料中心']
+const INST_INTRO = [
+  '以医养结合为特色，配备康复训练室与营养膳食，护理团队持证上岗。',
+  '社区嵌入式养老服务，覆盖助餐、康复、日间照料与短期托养。',
+  '失能失智照护专区，24 小时轮班护理，提供家属探视与远程看护。',
+  '连锁品牌运营，支持候鸟旅居与短期试住，价格透明可查。'
+]
+const institutions = []
+for (let i = 0; i < 16; i++) {
+  const [city, district] = PORTAL_CITIES[i % PORTAL_CITIES.length]
+  const tags = [...new Set([pick(INST_TAG_POOL), pick(INST_TAG_POOL), pick(INST_TAG_POOL)])].filter(Boolean)
+  institutions.push([
+    `INS${String(1001 + i)}`,
+    `${city.slice(0, 2)}${pick(INST_NAME_A)}${pick(INST_NAME_B)}`,
+    pick(INST_TYPES),
+    pick(INST_CATEGORIES),
+    city,
+    district,
+    `${district}${pick(['文一西路', '学院路', '人民路', '解放大道', '建设街', '新华路'])}${randInt(1, 288)}号`,
+    randInt(40, 420),
+    pick([1200, 1800, 2200, 2600, 3200, 3800, 4500, 5200, 6800, 8800]),
+    tags.join(','),
+    pick(['护理床位、康复训练室、营养餐', '助浴间、医务室、康复器械', '无障碍设施、书画室、棋牌室', '失智专区、户外花园、监控系统']),
+    pick(INST_INTRO),
+    pick(['王建国', '李秀兰', '周文斌', '陈美玲', '赵国强', '孙丽华']),
+    `1${randInt(3, 9)}${randInt(100000000, 999999999)}`,
+    'approved',
+    null,
+    null,
+    '',
+    null,
+    null
+  ])
+}
+
+const COURSE_CATEGORIES = ['文化课程', '健康课程', '科技课程', '艺术课程', '体育课程']
+const COURSES = [
+  ['老年书法入门', '文化课程', '沈墨', '每周二 09:00-10:30', '社区文化活动中心', 30, 0, 0, '从永字八法开始，适合零基础学员。'],
+  ['智能手机应用', '科技课程', '吴晓', '每周四 14:00-15:30', '社区数字化教室', 25, 0, 0, '微信、视频挂号与生活缴费实操。'],
+  ['八段锦与养生', '健康课程', '周医', '每周一、三 07:30-08:30', '社区健康步道', 40, 0, 0, '慢病老人可跟练，动作舒缓安全。'],
+  ['合唱团周末班', '艺术课程', '林清', '每周六 15:00-17:00', '社区多功能厅', 35, 0, 0, '社区退休职工合唱团常年招生。'],
+  ['老年模特形体', '体育课程', '陶然', '每周五 16:00-17:00', '社区文体广场', 25, 0, 0, '轻形体训练，改善体态与平衡。'],
+  ['营养膳食搭配课', '健康课程', '方医生', '每周三 09:30-11:00', '社区食堂', 30, 0, 0, '针对糖尿病与高血压人群的实用食谱。'],
+  ['摄影与后期', '科技课程', '罗成', '每周日 09:00-11:00', '社区摄影沙龙', 20, 0, 0, '从构图到手机修图，一学就会。'],
+  ['古琴雅集', '艺术课程', '顾之', '每周日 15:00-16:30', '社区活动室', 15, 0, 0, '零基础体验课，提供古琴。'],
+  ['防跌倒居家改造', '健康课程', '何护', '每月首个周六 10:00-11:30', '社区居家照护中心', 30, 0, 0, '浴室、走廊与床边的防跌倒改造建议。'],
+  ['社区智能手机互助', '科技课程', '孙萍', '每周日 14:00-15:30', '社区志愿服务站', 30, 0, 0, '志愿者一对一教学，带自己的手机来。']
+]
+
+const PRODUCT_CATEGORIES = ['营养保健', '护理用品', '康复器械', '老年食品']
+const PRODUCTS = [
+  ['高钙维生素D片', '营养保健', '颐康', 128, '瓶', 320, 268, '每片含钙 600mg 与维生素D，60 片装。'],
+  ['鱼油软胶囊', '营养保健', '海之选', 168, '瓶', 210, 402, 'EPA+DHA 含量高，60 粒装。'],
+  ['血压计（电子臂式）', '康复器械', '康泰', 268, '台', 80, 156, '大屏显示、一键测量，含收纳袖带。'],
+  ['血糖仪试纸（50 条）', '康复器械', '稳糖', 198, '盒', 140, 233, '配合血糖仪使用，采血量小。'],
+  ['老人防滑洗澡垫', '护理用品', '安行', 59, '张', 260, 388, '加厚防漏，吸盘强，不易移位。'],
+  ['成人纸尿裤（M 码）', '护理用品', '舒洁', 89, '包', 300, 421, '透气腰围，吸收量足，适合卧床老人。'],
+  ['适老防滑拖鞋', '护理用品', '稳步', 45, '双', 240, 312, '鞋底加宽防滑，穿脱方便。'],
+  ['低脂软烂营养餐', '老年食品', '膳和', 32, '份', 180, 276, '低盐低脂，软烂易咀嚼，可按日订。'],
+  ['无糖粗粮饼干', '老年食品', '谷养', 26, '袋', 300, 245, '添加膳食纤维，适合控糖人群。'],
+  ['助行器（四脚可调）', '康复器械', '行稳', 139, '台', 90, 121, '高度可调，折叠收纳。'],
+  ['记忆药盒（7 格）', '护理用品', '定时', 49, '盒', 220, 198, '到点提醒，避免漏服与重复服药。'],
+  ['老年人专用水杯', '护理用品', '轻握', 39, '个', 260, 167, '轻捏杯身，开盖省力，防呛设计。']
+]
+
 /* ---------------- 输出 SQL ---------------- */
 const chunks = []
 chunks.push(`-- 由 db/gen-data.mjs 自动生成，生成时间 ${dt(new Date())}`)
@@ -649,6 +725,11 @@ chunks.push('TRUNCATE TABLE vital_abnormal;')
 chunks.push('TRUNCATE TABLE vital_sign;')
 chunks.push('TRUNCATE TABLE elder_chronic;')
 chunks.push('TRUNCATE TABLE elder;')
+chunks.push('TRUNCATE TABLE purchase;');
+chunks.push('TRUNCATE TABLE consultation;');
+chunks.push('TRUNCATE TABLE health_product;');
+chunks.push('TRUNCATE TABLE elder_course;');
+chunks.push('TRUNCATE TABLE institution;');
 chunks.push('TRUNCATE TABLE community;')
 chunks.push('')
 
@@ -691,6 +772,13 @@ emit('service_review', ['order_id', 'elder_id', 'community_id', 'rating', 'dim_t
 emit('emergency_event', ['id', 'type_name', 'level_name', 'community_id', 'elder_id', 'device', 'trigger_type', 'staff_id',
   'report_time', 'accept_time', 'dispatch_time', 'arrive_time', 'finish_time', 'response_time', 'handle_time', 'status', 'result'], events)
 emit('notice', ['level', 'title', 'create_time'], notices)
+
+emit('institution', ['id', 'name', 'type', 'category', 'city', 'district', 'address', 'beds', 'price_month', 'tags', 'facilities', 'intro', 'contact_name', 'contact_phone', 'status', 'applicant_id', 'account_id', 'review_note', 'reviewed_by', 'reviewed_at', 'created_at'],
+  institutions.map((row, index) => [...row.slice(0, 15), null, null, '', null, null, `${ymd(addDays(TODAY, -index - 1))} 09:30:00`]))
+emit('elder_course', ['id', 'name', 'category', 'teacher', 'schedule', 'place', 'capacity', 'enrolled', 'price', 'intro', 'created_at'],
+  COURSES.map((row, index) => [`EC${1001 + index}`, ...row, `${ymd(addDays(TODAY, -index))} 09:00:00`]))
+emit('health_product', ['id', 'name', 'category', 'brand', 'price', 'unit', 'stock', 'sales', 'intro', 'created_at'],
+  PRODUCTS.map((row, index) => [`HP${1001 + index}`, ...row, `${ymd(addDays(TODAY, -index))} 10:00:00`]))
 
 chunks.push('COMMIT;')
 chunks.push('SET UNIQUE_CHECKS = 1;')

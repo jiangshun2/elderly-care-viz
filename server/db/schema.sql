@@ -13,6 +13,12 @@ SET FOREIGN_KEY_CHECKS = 0;
 DROP TABLE IF EXISTS sys_dict;
 DROP TABLE IF EXISTS sys_auth_session;
 DROP TABLE IF EXISTS sys_user;
+DROP TABLE IF EXISTS purchase;
+DROP TABLE IF EXISTS consultation;
+DROP TABLE IF EXISTS health_product;
+DROP TABLE IF EXISTS elder_course;
+DROP TABLE IF EXISTS institution;
+DROP TABLE IF EXISTS sys_account_permission;
 DROP TABLE IF EXISTS audit_log;
 DROP TABLE IF EXISTS notice_delivery;
 DROP TABLE IF EXISTS notice;
@@ -42,6 +48,7 @@ CREATE TABLE sys_user (
   password_hash   VARCHAR(256) NOT NULL,
   role_key        VARCHAR(40)  NOT NULL,
   staff_id        VARCHAR(16)  DEFAULT NULL,
+  institution_id  VARCHAR(24)  DEFAULT NULL COMMENT '审核通过后绑定的养老机构',
   community_scope VARCHAR(512) NOT NULL DEFAULT '*',
   enabled         TINYINT      NOT NULL DEFAULT 1,
   create_time     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -416,6 +423,103 @@ CREATE TABLE audit_log (
   KEY idx_audit_user (user_id, create_time),
   KEY idx_audit_action (action, create_time)
 ) ENGINE = InnoDB COMMENT '关键操作审计日志';
+
+CREATE TABLE sys_account_permission (
+  user_id     VARCHAR(36) NOT NULL,
+  module      VARCHAR(24) NOT NULL COMMENT 'overview/health/service/emergency/staff/elder',
+  granted_by  VARCHAR(36) NOT NULL,
+  granted_at  DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id, module),
+  KEY idx_permission_user (user_id)
+) ENGINE = InnoDB COMMENT '个人账号可见模块授权';
+
+CREATE TABLE institution (
+  id            VARCHAR(24)  NOT NULL,
+  name          VARCHAR(64)  NOT NULL COMMENT '机构名称',
+  type          VARCHAR(16)  NOT NULL DEFAULT '民办' COMMENT '民办/民办非/公办民营',
+  category      VARCHAR(24)  NOT NULL DEFAULT '综合性养老机构' COMMENT '老年公寓/社区照料中心/综合性养老机构/护理院',
+  city          VARCHAR(32)  NOT NULL,
+  district      VARCHAR(32)  NOT NULL,
+  address       VARCHAR(128) NOT NULL,
+  beds          INT          NOT NULL DEFAULT 0 COMMENT '床位数',
+  price_month   INT          NOT NULL DEFAULT 0 COMMENT '月费（元）',
+  tags          VARCHAR(255) NOT NULL DEFAULT '' COMMENT '特色标签，逗号分隔',
+  facilities    VARCHAR(255) NOT NULL DEFAULT '' COMMENT '设施与服务',
+  intro         VARCHAR(500) NOT NULL DEFAULT '' COMMENT '机构简介',
+  contact_name  VARCHAR(32)  NOT NULL DEFAULT '',
+  contact_phone VARCHAR(20)  NOT NULL DEFAULT '',
+  status        VARCHAR(16)  NOT NULL DEFAULT 'pending' COMMENT 'pending 待审核/approved 已通过/rejected 已驳回',
+  applicant_id  VARCHAR(36)           DEFAULT NULL COMMENT '提交申请的个人账号',
+  account_id    VARCHAR(36)           DEFAULT NULL COMMENT '审核通过后发放的机构账号',
+  review_note   VARCHAR(255) NOT NULL DEFAULT '' COMMENT '审核意见',
+  reviewed_by   VARCHAR(36)           DEFAULT NULL,
+  reviewed_at   DATETIME              DEFAULT NULL,
+  created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_institution_status (status, created_at),
+  KEY idx_institution_city (city, status),
+  KEY idx_institution_applicant (applicant_id)
+) ENGINE = InnoDB COMMENT '养老机构档案与入驻申请';
+
+CREATE TABLE elder_course (
+  id         VARCHAR(24)  NOT NULL,
+  name       VARCHAR(64)  NOT NULL,
+  category   VARCHAR(24)  NOT NULL DEFAULT '文化课程' COMMENT '文化/健康/科技/艺术/体育',
+  teacher    VARCHAR(32)  NOT NULL DEFAULT '',
+  schedule   VARCHAR(64)  NOT NULL DEFAULT '' COMMENT '上课时间',
+  place      VARCHAR(64)  NOT NULL DEFAULT '',
+  capacity   INT          NOT NULL DEFAULT 30,
+  enrolled   INT          NOT NULL DEFAULT 0,
+  price      INT          NOT NULL DEFAULT 0 COMMENT '课时费，元',
+  intro      VARCHAR(255) NOT NULL DEFAULT '',
+  created_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_course_category (category)
+) ENGINE = InnoDB COMMENT '老年大学课程';
+
+CREATE TABLE health_product (
+  id         VARCHAR(24)  NOT NULL,
+  name       VARCHAR(64)  NOT NULL,
+  category   VARCHAR(24)  NOT NULL DEFAULT '营养保健' COMMENT '营养保健/护理用品/康复器械/老年食品',
+  brand      VARCHAR(32)  NOT NULL DEFAULT '',
+  price      INT          NOT NULL DEFAULT 0 COMMENT '售价，元',
+  unit       VARCHAR(16)  NOT NULL DEFAULT '盒',
+  stock      INT          NOT NULL DEFAULT 0,
+  sales      INT          NOT NULL DEFAULT 0,
+  intro      VARCHAR(255) NOT NULL DEFAULT '',
+  created_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_product_category (category)
+) ENGINE = InnoDB COMMENT '养老保健品';
+
+CREATE TABLE consultation (
+  id            VARCHAR(24)  NOT NULL,
+  user_id       VARCHAR(36)          DEFAULT NULL COMMENT '未登录时为空',
+  contact_name  VARCHAR(32)  NOT NULL,
+  contact_phone VARCHAR(20)  NOT NULL,
+  topic         VARCHAR(32)  NOT NULL DEFAULT '养老咨询',
+  content       VARCHAR(500) NOT NULL,
+  status        VARCHAR(16)  NOT NULL DEFAULT 'pending' COMMENT 'pending 待回复/answered 已回复',
+  reply         VARCHAR(500) NOT NULL DEFAULT '',
+  replied_by    VARCHAR(36)           DEFAULT NULL,
+  created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  replied_at    DATETIME              DEFAULT NULL,
+  PRIMARY KEY (id),
+  KEY idx_consultation_status (status, created_at),
+  KEY idx_consultation_user (user_id)
+) ENGINE = InnoDB COMMENT '养老咨询工单';
+
+CREATE TABLE purchase (
+  id          VARCHAR(24)  NOT NULL,
+  user_id     VARCHAR(36) NOT NULL,
+  product_id  VARCHAR(24) NOT NULL,
+  quantity    INT         NOT NULL DEFAULT 1,
+  amount      INT         NOT NULL DEFAULT 0,
+  status      VARCHAR(16) NOT NULL DEFAULT 'paid' COMMENT 'paid 已付款/shipped 已发货/done 已完成',
+  created_at  DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_purchase_user (user_id, created_at)
+) ENGINE = InnoDB COMMENT '养老保健品购买记录';
 
 -- ------------------------------------------------------------
 -- 13. 数据字典（枚举、配色、指标元数据统一下发）

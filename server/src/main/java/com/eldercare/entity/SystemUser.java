@@ -16,6 +16,8 @@ public class SystemUser {
     private String passwordHash;
     private String roleKey;
     private String staffId;
+    /** 审核通过后绑定的养老机构账号 */
+    private String institutionId;
     /** Comma-separated community IDs, or * for organization-wide scope. */
     private String communityScope;
     private Boolean enabled;

@@ -181,8 +181,56 @@ const routes = {
   'get /api/v1/staff/staff-list': (p) => filterRows(mock.getStaffList(Number(p.size) || 50), p),
 
   // —— 老人档案 ——
-  'get /api/v1/elder/list': (p) => filterRows(mock.getElderList(Number(p.size) || 60), p)
+  'get /api/v1/elder/list': (p) => filterRows(mock.getElderList(Number(p.size) || 60), p),
+
+  // —— 养老服务门户 ——
+  'get /api/v1/portal/summary': () => portal.summary(),
+  'get /api/v1/portal/institutions': (p) => portal.institutions(p),
+  'get /api/v1/portal/courses': (p) => portal.courses(p),
+  'get /api/v1/portal/products': (p) => portal.products(p)
 }
+
+/** 养老服务门户的演示数据 */
+const portal = (() => {
+  const cities = [['杭州市', '西湖区'], ['上海市', '杨浦区'], ['北京市', '朝阳区'], ['苏州市', '姑苏区']]
+  const institutions = cities.flatMap(([city, district], c) => [0, 1, 2, 3].map((i) => ({
+    id: `INS${c}${i}`,
+    name: `${city.slice(0, 2)}${['颐养', '康和', '长青', '安和'][i]}${['社区养老服务中心', '老年公寓', '照护中心', '颐养院'][i]}`,
+    type: ['民办', '民办非', '公办民营'][i % 3],
+    category: ['老年公寓', '社区照料中心', '综合性养老机构', '护理院'][i],
+    city,
+    district,
+    address: `${district}人民路${100 + i * 7}号`,
+    beds: 60 + i * 40,
+    priceMonth: 2200 + i * 900,
+    tags: ['医养结合', '连锁品牌', '适老化改造'].slice(0, 1 + (i % 3)).join(','),
+    facilities: '护理床位、康复训练室、营养餐',
+    intro: '以医养结合为特色，配备康复训练室与营养膳食，护理团队持证上岗。'
+  })))
+  const courses = [
+    { id: 'EC1001', name: '老年书法入门', category: '文化课程', teacher: '沈墨', schedule: '每周二 09:00-10:30', place: '社区文化活动中心', capacity: 30, enrolled: 21, price: 0, intro: '从永字八法开始，适合零基础学员。' },
+    { id: 'EC1002', name: '八段锦与养生', category: '健康课程', teacher: '周医', schedule: '每周一、三 07:30-08:30', place: '社区健康步道', capacity: 40, enrolled: 33, price: 0, intro: '慢病老人可跟练，动作舒缓安全。' },
+    { id: 'EC1003', name: '智能手机应用', category: '科技课程', teacher: '吴晓', schedule: '每周四 14:00-15:30', place: '社区数字化教室', capacity: 25, enrolled: 12, price: 0, intro: '微信、视频挂号与生活缴费实操。' }
+  ]
+  const products = [
+    { id: 'HP1001', name: '高钙维生素D片', category: '营养保健', brand: '颐康', price: 128, unit: '瓶', stock: 320, sales: 268, intro: '每片含钙 600mg 与维生素D，60 片装。' },
+    { id: 'HP1002', name: '血压计（电子臂式）', category: '康复器械', brand: '康泰', price: 268, unit: '台', stock: 80, sales: 156, intro: '大屏显示、一键测量，含收纳袖带。' },
+    { id: 'HP1003', name: '老人防滑洗澡垫', category: '护理用品', brand: '安行', price: 59, unit: '张', stock: 260, sales: 388, intro: '加厚防漏，吸盘强，不易移位。' }
+  ]
+  return {
+    summary: () => ({ institutions: institutions.length, courses: courses.length, products: products.length }),
+    institutions: (p = {}) => {
+      const list = institutions.filter((row) => {
+        if (p.city && row.city !== p.city) return false
+        if (p.keyword && !row.name.includes(p.keyword) && !row.tags.includes(p.keyword)) return false
+        return true
+      })
+      return { total: list.length, list, cities: [...new Set(institutions.map((row) => row.city))] }
+    },
+    courses: () => ({ total: courses.length, list: courses }),
+    products: () => ({ total: products.length, list: products })
+  }
+})()
 
 /** 解析 query 参数 */
 function parseParams(config) {

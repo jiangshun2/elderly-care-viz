@@ -19,8 +19,8 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class ServiceOrderWorkflowService {
-    private static final Set<String> MANAGERS = Set.of("institution_manager", "community_social_worker", "service_dispatcher");
-    private static final Set<String> APPROVERS = Set.of("institution_manager", "service_dispatcher");
+    private static final Set<String> MANAGERS = Set.of("community_admin");
+    private static final Set<String> APPROVERS = Set.of("community_admin");
     private final ServiceOrderWorkflowMapper mapper;
 
     @Transactional
@@ -129,12 +129,13 @@ public class ServiceOrderWorkflowService {
         Map<String,Object> order=mapper.lockOrder(id,community);
         if(order==null) throw new BizException(404,"未找到当前授权范围内的工单");
         String assigned=order.get("staffId")==null?"":String.valueOf(order.get("staffId"));
-        if(!MANAGERS.contains(actor.roleKey()) && !("frontline_service".equals(actor.roleKey()) && actor.staffId()!=null && actor.staffId().equals(assigned))) throw new BizException(403,"无权查看此工单记录");
+        // 个人账号只能查看本人承接的工单；社区管理员可查看全部
+if(!MANAGERS.contains(actor.roleKey()) && !(actor.staffId()!=null && actor.staffId().equals(assigned))) throw new BizException(403,"无权查看此工单记录");
         return mapper.history(id);
     }
     private void requireEligibleStaff(String staffId,String community) { if(mapper.lockEligibleStaff(staffId,community)==null) throw new BizException("只能派给本社区当前在岗的服务人员"); }
     private static void requireManager(AuthPrincipal actor) { if(!MANAGERS.contains(actor.roleKey())) throw new BizException(403,"当前岗位无权调度或确认工单"); }
-    private static void requireOwner(AuthPrincipal actor,String assigned) { if(!"frontline_service".equals(actor.roleKey()) || actor.staffId()==null || !actor.staffId().equals(assigned)) throw new BizException(403,"仅当前承接该工单的一线服务人员可执行此操作"); }
+    private static void requireOwner(AuthPrincipal actor,String assigned) { if(MANAGERS.contains(actor.roleKey())) return; if(actor.staffId()==null || !actor.staffId().equals(assigned)) throw new BizException(403,"仅当前承接该工单的个人账号可执行此操作"); }
     private static BizException conflict() { return new BizException(409,"工单状态已变化或当前状态不允许此操作，请刷新后重试"); }
     private static String clean(String value) { return value==null?"":value.trim(); }
     private static void validateScheduledTime(String value) {

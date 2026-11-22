@@ -29,7 +29,7 @@ public class EscalationService {
 
     private static final Set<String> CHANNELS = Set.of("站内", "电话", "短信");
     private static final Set<String> ACTIVE = Set.of("待响应", "已受理", "已派单", "处置中");
-    private static final String TARGET_ROLE = "institution_manager";
+    private static final String TARGET_ROLE = "community_admin";
 
     private final NoticeDeliveryMapper deliveryMapper;
     private final EmergencyEventMapper eventMapper;
@@ -89,7 +89,7 @@ public class EscalationService {
     public void acknowledge(long id, AuthPrincipal actor) {
         String targetRole = deliveryMapper.selectTargetRole(id);
         if (targetRole == null) throw new BizException(404, "升级记录不存在");
-        if (!"platform_admin".equals(actor.roleKey()) && !targetRole.equals(actor.roleKey())) {
+        if (!"community_admin".equals(actor.roleKey()) && !targetRole.equals(actor.roleKey())) {
             throw new BizException(403, "只有接收岗位可以确认送达");
         }
         String communityId = deliveryMapper.selectCommunity(id);
@@ -101,7 +101,7 @@ public class EscalationService {
     }
 
     public Map<String, Object> pending(String community, AuthPrincipal actor) {
-        String role = "platform_admin".equals(actor.roleKey()) ? null : actor.roleKey();
+        String role = "community_admin".equals(actor.roleKey()) ? null : actor.roleKey();
         List<Map<String, Object>> list = deliveryMapper.selectPending(role, community);
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("total", list.size());

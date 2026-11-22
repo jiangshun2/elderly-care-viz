@@ -42,7 +42,7 @@ public class TodoService {
         result.put("emergency", emergency);
         result.put("orders", orders);
         result.put("followup", followup);
-        String role = "platform_admin".equals(roleKey) ? null : roleKey;
+        String role = "community_admin".equals(roleKey) ? null : roleKey;
         Map<String, Object> escalations = new LinkedHashMap<>();
         escalations.put("pendingAck", escalationService.pendingCount(community, role));
         result.put("escalations", escalations);

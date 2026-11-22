@@ -3,6 +3,7 @@ package com.eldercare.controller;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.eldercare.common.AuthPrincipal;
 import com.eldercare.common.R;
+import com.eldercare.service.AccountService;
 import com.eldercare.service.AuthService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -10,25 +11,45 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
 
-import java.util.Map;
+import java.util.HashSet;
 import java.util.Set;
 
+/**
+ * 统一鉴权。
+ *
+ * 角色体系（2026-11-22 重构后只保留两类登录角色）：
+ *   community_admin —— 社区管理员：全部社区工作台模块 + 社区管理（入驻审核、账号治理、审计）
+ *   personal        —— 个人账号：养老服务门户、个人中心，以及**由社区管理员分配**的社区工作台模块
+ *   养老机构账号     —— 个人账号的入驻申请审核通过后绑定机构（sys_user.institution_id），额外获得机构资料维护能力
+ *
+ * 原「社区社工 / 一线服务人员 / 应急值班人员 / 健康随访人员 / 服务调度员 / 数据分析质控 / 平台运维管理员 / 机构负责人」
+ * 八个岗位已按要求收敛合并，旧角色标识不再出现在任何判断里。
+ */
 @Component
 @RequiredArgsConstructor
 public class AuthInterceptor implements HandlerInterceptor {
+
     public static final String PRINCIPAL_ATTRIBUTE = AuthPrincipal.class.getName();
-    private static final Map<String, Set<String>> ROLE_MODULES = Map.of(
-            "platform_admin", Set.of("overview", "health", "service", "emergency", "staff", "elder", "todo", "export", "audit", "admin", "auth"),
-            "institution_manager", Set.of("overview", "health", "service", "emergency", "staff", "elder", "todo", "export", "audit", "auth"),
-            "community_social_worker", Set.of("overview", "service", "emergency", "elder", "todo", "export", "auth"),
-            "health_followup", Set.of("overview", "health", "emergency", "elder", "todo", "export", "auth"),
-            "service_dispatcher", Set.of("overview", "service", "staff", "elder", "todo", "export", "auth"),
-            "frontline_service", Set.of("service", "todo", "export", "auth"),
-            "emergency_duty", Set.of("overview", "emergency", "elder", "todo", "export", "auth"),
-            "data_analyst", Set.of("overview", "health", "service", "emergency", "staff", "todo", "export", "auth")
+
+    /** 无需登录即可访问的接口（养老服务门户的浏览） */
+    private static final Set<String> PUBLIC_PATHS = Set.of(
+            "/api/v1/portal/institutions",
+            "/api/v1/portal/courses",
+            "/api/v1/portal/products",
+            "/api/v1/portal/summary"
     );
 
+    /** 社区管理员可见的全部模块 */
+    private static final Set<String> ADMIN_MODULES = Set.of(
+            "overview", "health", "service", "emergency", "staff", "elder",
+            "todo", "export", "audit", "admin", "portal", "my", "institution", "auth"
+    );
+
+    /** 个人账号的固定模块（门户、个人中心、待办） */
+    private static final Set<String> PERSONAL_BASE_MODULES = Set.of("portal", "my", "institution", "todo", "auth");
+
     private final AuthService authService;
+    private final AccountService accountService;
     private final ObjectMapper objectMapper;
 
     @Override
@@ -38,22 +59,22 @@ public class AuthInterceptor implements HandlerInterceptor {
         if (!uri.startsWith("/api/v1/")) return true;
         if ("/api/v1/auth/login".equals(uri) && "POST".equalsIgnoreCase(request.getMethod())) return true;
 
+        boolean publicRead = "GET".equalsIgnoreCase(request.getMethod()) && PUBLIC_PATHS.contains(uri);
+        boolean publicConsult = "POST".equalsIgnoreCase(request.getMethod()) && "/api/v1/portal/consultations".equals(uri);
+        if (publicRead || publicConsult) return true;
+
         AuthPrincipal principal = authService.authenticate(bearerToken(request));
         if (principal == null) return reject(response, 401, "登录已过期，请重新登录");
 
         String module = uri.substring("/api/v1/".length()).split("/", 2)[0];
-        Set<String> allowedModules = ROLE_MODULES.get(principal.roleKey());
-        if (allowedModules == null || !allowedModules.contains(module)) {
-            return reject(response, 403, "当前岗位无权访问此模块");
+        if (!allowedModules(principal).contains(module)) {
+            return reject(response, 403, "当前账号没有访问该功能的权限");
         }
-        if (!isAllowedOperation(principal.roleKey(), uri, request.getMethod())) {
-            return reject(response, 403, "当前岗位无权执行此操作或查看相关明细");
+        if (!isAllowedOperation(principal, uri, request.getMethod())) {
+            return reject(response, 403, "当前账号无权执行此操作或查看相关明细");
         }
-        // 升级接口的社区归属在业务层按事件所在社区校验，这里不要求额外的 community 参数
-        if (!"auth".equals(module) && !principal.hasOrganizationScope()
-                && !uri.startsWith("/api/v1/emergency/escalations")
-                && !uri.startsWith("/api/v1/audit")
-                && !uri.startsWith("/api/v1/admin")) {
+        if (!"auth".equals(module) && !"portal".equals(module) && !"my".equals(module)
+                && !"institution".equals(module) && !principal.hasOrganizationScope()) {
             String communityId = request.getParameter("community");
             if (communityId == null || !principal.communityIds().contains(communityId)) {
                 return reject(response, 403, "请选择已授权社区，或联系管理员调整数据范围");
@@ -63,49 +84,65 @@ public class AuthInterceptor implements HandlerInterceptor {
         return true;
     }
 
-    private boolean isAllowedOperation(String role, String uri, String method) {
-        if (uri.startsWith("/api/v1/emergency/escalations")) {
-            if ("POST".equalsIgnoreCase(method) && uri.endsWith("/ack")) {
-                return Set.of("institution_manager", "platform_admin").contains(role);
-            }
-            return Set.of("community_social_worker", "emergency_duty", "institution_manager", "platform_admin").contains(role);
+    /** 计算账号实际可访问的模块集合 */
+    public Set<String> allowedModules(AuthPrincipal principal) {
+        Set<String> modules = new HashSet<>();
+        if ("community_admin".equals(principal.roleKey())) {
+            modules.addAll(ADMIN_MODULES);
+            return modules;
         }
+        // 个人账号（含已获得机构身份的个人账号）
+        modules.addAll(PERSONAL_BASE_MODULES);
+        modules.addAll(accountService.grantedModules(principal.userId()));
+        return modules;
+    }
+
+    /**
+     * 敏感明细与写操作的额外限制：
+     * 个人账号只有在被授予对应模块时，才能查看明细并执行流转动作；
+     * 社区管理员始终可执行。
+     */
+    private boolean isAllowedOperation(AuthPrincipal principal, String uri, String method) {
+        if ("community_admin".equals(principal.roleKey())) return true;
+        Set<String> modules = allowedModules(principal);
+
         if (uri.startsWith("/api/v1/emergency/events/")) {
-            return Set.of("community_social_worker", "emergency_duty").contains(role)
-                    && (("GET".equalsIgnoreCase(method) &&
-                    (uri.endsWith("/responders") || uri.endsWith("/history")))
+            return modules.contains("emergency")
+                    && (("GET".equalsIgnoreCase(method) && (uri.endsWith("/responders") || uri.endsWith("/history")))
                     || ("POST".equalsIgnoreCase(method) && uri.endsWith("/actions")));
         }
         if (uri.startsWith("/api/v1/health/abnormal-list") || uri.startsWith("/api/v1/elder/detail/")) {
-            return OVERSIGHT_ROLES.contains(role) || "health_followup".equals(role);
+            return modules.contains("health");
         }
         if (uri.startsWith("/api/v1/health/abnormal/")) {
-            return "health_followup".equals(role)
+            return modules.contains("health")
                     && (("GET".equalsIgnoreCase(method) && uri.endsWith("/history"))
                     || ("POST".equalsIgnoreCase(method) && uri.endsWith("/actions")));
         }
         if (uri.startsWith("/api/v1/emergency/event-list")) {
-            return OVERSIGHT_ROLES.contains(role) || Set.of("community_social_worker", "emergency_duty").contains(role);
+            return modules.contains("emergency");
         }
         if (uri.startsWith("/api/v1/service/order-list")) {
-            return Set.of("institution_manager", "community_social_worker", "service_dispatcher", "frontline_service").contains(role);
+            return modules.contains("service");
         }
-        if (uri.startsWith("/api/v1/service/order-candidates")) return MANAGER_ORDER_ROLES.contains(role);
-        if ("/api/v1/service/orders".equals(uri) && "POST".equalsIgnoreCase(method)) return MANAGER_ORDER_ROLES.contains(role);
+        if (uri.startsWith("/api/v1/service/order-candidates")) return modules.contains("service");
+        if ("/api/v1/service/orders".equals(uri) && "POST".equalsIgnoreCase(method)) return modules.contains("service");
         if (uri.startsWith("/api/v1/service/orders/")) {
-            if ("GET".equalsIgnoreCase(method) && uri.endsWith("/staff")) return MANAGER_ORDER_ROLES.contains(role);
-            return Set.of("institution_manager", "community_social_worker", "service_dispatcher", "frontline_service").contains(role)
+            if ("GET".equalsIgnoreCase(method) && uri.endsWith("/staff")) return modules.contains("service");
+            return modules.contains("service")
                     && (("GET".equalsIgnoreCase(method) && uri.endsWith("/history")) || "POST".equalsIgnoreCase(method) && uri.endsWith("/actions"));
         }
         if (uri.startsWith("/api/v1/staff/staff-list")) {
-            return OVERSIGHT_ROLES.contains(role) || "service_dispatcher".equals(role);
+            return modules.contains("staff");
+        }
+        if (uri.startsWith("/api/v1/emergency/escalations")) {
+            // 待确认升级清单只给社区管理员；升级动作需要事件模块权限，确认动作由管理员完成
+            if ("GET".equalsIgnoreCase(method)) return "community_admin".equals(principal.roleKey());
+            if (uri.endsWith("/ack")) return "community_admin".equals(principal.roleKey());
+            return modules.contains("emergency");
         }
         return true;
     }
-
-    private static final Set<String> MANAGER_ORDER_ROLES = Set.of("institution_manager", "community_social_worker", "service_dispatcher");
-    /** 机构负责人与平台管理员可查看授权范围内的明细，用于运营监督与审批；写操作仍按岗位收窄。 */
-    private static final Set<String> OVERSIGHT_ROLES = Set.of("platform_admin", "institution_manager");
 
     static String bearerToken(HttpServletRequest request) {
         String header = request.getHeader("Authorization");
