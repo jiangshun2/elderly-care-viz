@@ -187,7 +187,10 @@ const routes = {
   'get /api/v1/portal/summary': () => portal.summary(),
   'get /api/v1/portal/institutions': (p) => portal.institutions(p),
   'get /api/v1/portal/courses': (p) => portal.courses(p),
-  'get /api/v1/portal/products': (p) => portal.products(p)
+  'get /api/v1/portal/products': (p) => portal.products(p),
+  'post /api/v1/portal/institutions': () => portal.apply(),
+  'post /api/v1/portal/consultations': () => portal.consult(),
+  'post /api/v1/portal/purchases': () => portal.purchase()
 }
 
 /** 养老服务门户的演示数据 */
@@ -228,7 +231,11 @@ const portal = (() => {
       return { total: list.length, list, cities: [...new Set(institutions.map((row) => row.city))] }
     },
     courses: () => ({ total: courses.length, list: courses }),
-    products: () => ({ total: products.length, list: products })
+    products: () => ({ total: products.length, list: products }),
+    detail: (kind, id) => ({ institutions, courses, products }[kind] || []).find((row) => String(row.id) === String(id)) || null,
+    apply: () => ({ id: `APPLY${Date.now().toString(36).toUpperCase()}`, message: '入驻申请已提交，社区工作人员将在 3 个工作日内联系您' }),
+    consult: () => ({ id: `CONSULT${Date.now().toString(36).toUpperCase()}`, message: '咨询已提交，我们会尽快电话回访' }),
+    purchase: () => ({ id: `ORDER${Date.now().toString(36).toUpperCase()}`, message: '购买需求已登记，工作人员会联系您确认' })
   }
 })()
 
@@ -299,6 +306,11 @@ export function mockAdapter(config) {
       healthHistory.set(id, history)
       return null
     }
+  }
+  const portalDetailMatch = fullPath.match(/\/api\/v1\/portal\/(institutions|courses|products)\/([^/]+)$/)
+  if (!handler && method === 'get' && portalDetailMatch) {
+    const [, kind, id] = portalDetailMatch
+    handler = () => portal.detail(kind, id)
   }
   const orderMatch = fullPath.match(/\/api\/v1\/service\/orders\/([^/]+)\/(staff|history|actions)$/)
   if (!handler && orderMatch) {

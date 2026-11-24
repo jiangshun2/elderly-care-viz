@@ -47,4 +47,8 @@ public interface ExportMapper {
     List<Map<String, Object>> selectEvents(@Param("community") String community,
                                            @Param("days") int days,
                                            @Param("size") int size);
+
+    /** 导出文件里标注筛选范围用 */
+    @Select("SELECT name FROM community WHERE id = #{id}")
+    String selectCommunityName(@Param("id") String id);
 }

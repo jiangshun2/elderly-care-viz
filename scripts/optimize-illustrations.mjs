@@ -25,7 +25,13 @@ const TARGETS = {
   'institution': 460,
   'university': 460,
   'wellness': 460,
-  'partnership': 460
+  'partnership': 460,
+  'product-medical': 460,
+  'product-care': 460,
+  'product-nutrition': 460,
+  'course-health': 460,
+  'course-activity': 460,
+  'institution-care': 460
 }
 
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: ['--no-sandbox', '--disable-gpu'] })

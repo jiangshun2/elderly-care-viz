@@ -1,7 +1,9 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 import BasicLayout from '@/layouts/BasicLayout.vue'
 import { USE_MOCK } from '@/api/request'
+import { getCurrentUser } from '@/api/modules/auth'
 import { useAppStore } from '@/stores/app'
+import { clearAuth, getSessionProfile, getToken, hasPersistentToken, setSessionAuth } from '@/utils/authStorage'
 
 /**
  * 路由表
@@ -114,7 +116,7 @@ export const routes = [
         path: 'my',
         name: 'My',
         component: () => import('@/views/My.vue'),
-        meta: { title: '个人中心', icon: 'user', group: '我的', module: 'my' }
+        meta: { title: '个人中心', icon: 'user', group: '我的', scope: 'personal', module: 'my' }
       },
 
       // —— 社区管理（仅社区管理员）——
@@ -122,11 +124,12 @@ export const routes = [
         path: 'admin',
         name: 'Admin',
         component: () => import('@/views/Admin.vue'),
-        meta: { title: '社区管理', icon: 'shield', group: '社区管理', module: 'admin' }
+        meta: { title: '社区管理', icon: 'shield', group: '社区管理', scope: 'admin', module: 'admin' }
       }
     ]
   },
   { path: '/login', name: 'Login', component: () => import('@/views/Login.vue'), meta: { title: '登录' } },
+  { path: '/register', name: 'Register', component: () => import('@/views/Register.vue'), meta: { title: '注册', public: true } },
   { path: '/:pathMatch(.*)*', redirect: '/portal' }
 ]
 
@@ -145,9 +148,28 @@ export const ROLE_HOME = {
   personal: '/my'
 }
 
-router.beforeEach((to) => {
+/** 首次进入时用「记住我」的持久令牌恢复登录态；每次页面加载只尝试一次 */
+let restoreAttempted = false
+
+async function restorePersistentAuth() {
+  if (restoreAttempted) return
+  restoreAttempted = true
+  if (sessionStorage.getItem('ACCESS_TOKEN') || !hasPersistentToken()) return
+  const token = getToken()
+  if (!token) return
+  try {
+    // 令牌可能是旧的/已被撤销，必须校验后端会话仍有效
+    const profile = await getCurrentUser()
+    setSessionAuth(token, profile)
+  } catch {
+    clearAuth()
+  }
+}
+
+router.beforeEach(async (to) => {
   if (USE_MOCK) return to.name === 'Login' ? { name: 'Dashboard' } : true
-  const token = sessionStorage.getItem('ACCESS_TOKEN')
+  await restorePersistentAuth()
+  const token = getToken()
   const isPublic = to.meta?.public === true
 
   if (!token) {
@@ -155,9 +177,12 @@ router.beforeEach((to) => {
     return to.name === 'Login' ? true : { name: 'Login', query: { redirect: to.fullPath } }
   }
 
-  let profile
-  try { profile = JSON.parse(sessionStorage.getItem('AUTH_PROFILE') || 'null') } catch { profile = null }
-  if (!profile) return { name: 'Login' }
+  const profile = getSessionProfile()
+  if (!profile) {
+    // 有令牌但资料缺失：清理后重新登录，避免在登录页原地打转
+    clearAuth()
+    return isPublic ? true : { name: 'Login', query: { redirect: to.fullPath } }
+  }
   useAppStore().setAuthorization(profile)
 
   if (to.name === 'Login') {

@@ -4,11 +4,16 @@ server:
     enabled: true
 
 spring:
+  # 允许从本地被 gitignore 的 server/db.env.local 读取 DB_PASSWORD（Properties 格式）
+  # 后缀 [.properties] 用于强制按 Properties 解析（.local 不是 Spring 识别的扩展名）
+  # 该文件不存在时静默跳过；同名环境变量优先级更高，会覆盖文件中的值
+  config:
+    import: optional:file:./db.env.local[.properties]
   application:
     name: eldercare-server
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    # 数据库账号密码从环境变量读取，避免明文落盘；本地启动前设置 DB_PASSWORD 即可
+    # 口令来源：DB_PASSWORD 环境变量优先；未设置时回退到 db.env.local（见上方 spring.config.import）
     url: jdbc:mysql://127.0.0.1:3310/eldercare?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true
     username: ${DB_USERNAME:root}
     password: ${DB_PASSWORD:}

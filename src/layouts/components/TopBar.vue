@@ -128,12 +128,13 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import { useAppStore } from '@/stores/app'
 import { logout } from '@/api/modules/auth'
+import { clearAuth } from '@/utils/authStorage'
 
 const emit = defineEmits(['refresh'])
 
@@ -181,7 +182,13 @@ watch(
 
 const pageTitle = computed(() => route.meta.title || '首页')
 
-onMounted(loadTodo)
+/* 定时轮询兜底：SSE 丢事件或长时间停留时，红点与台账仍能对齐 */
+let todoTimer = null
+onMounted(() => {
+  loadTodo()
+  todoTimer = setInterval(loadTodo, 60_000)
+})
+onBeforeUnmount(() => { if (todoTimer) clearInterval(todoTimer) })
 watch(() => [store.community, store.refreshKey], loadTodo)
 
 function onCommunityChange(v) {
@@ -199,8 +206,7 @@ function readProfile() {
 
 async function onLogout() {
   try { await logout() } catch { /* 本地清理仍须完成 */ }
-  sessionStorage.removeItem('ACCESS_TOKEN')
-  sessionStorage.removeItem('AUTH_PROFILE')
+  clearAuth()
   store.setAuthorization(null)
   profile.value = null
   await router.replace('/login')

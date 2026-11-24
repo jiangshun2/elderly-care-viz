@@ -29,6 +29,9 @@
 
       <div class="inst-grid">
         <router-link v-for="row in list" :key="row.id" :to="`/portal/institutions/${row.id}`" class="inst-card">
+          <span class="inst-card__art">
+            <img :src="artOf(row.category)" :alt="`${row.category}机构示意插画`" width="460" height="346" loading="lazy" decoding="async" />
+          </span>
           <header class="inst-card__head">
             <h3 class="inst-card__name">{{ row.name }}</h3>
             <span class="inst-card__price">{{ row.priceMonth }}<small> 元/月</small></span>
@@ -56,6 +59,10 @@ import EmptyArt from '@/components/EmptyArt.vue'
 import { getInstitutions } from '@/api/modules/portal'
 import communitySafeWebp from '@/assets/illustrations/community-safe.webp'
 import communitySafePng from '@/assets/illustrations/community-safe.png'
+import institutionWebp from '@/assets/illustrations/institution.webp'
+import homeServiceWebp from '@/assets/illustrations/home-service.webp'
+import elderArchiveWebp from '@/assets/illustrations/elder-archive.webp'
+import institutionCareWebp from '@/assets/illustrations/institution-care.webp'
 
 const router = useRouter()
 const TYPES = ['民办', '民办非', '公办民营']
@@ -73,6 +80,18 @@ const cities = ref([])
 const total = ref(0)
 const filters = reactive({ keyword: '', city: '', type: '', category: '', tag: '' })
 const priceRange = ref('')
+
+/** 按机构类别给出主题插画，避免所有卡片长得一样 */
+const CATEGORY_ART = {
+  老年公寓: institutionWebp,
+  综合性养老机构: institutionWebp,
+  社区照料中心: institutionCareWebp,
+  护理院: elderArchiveWebp
+}
+
+function artOf(category) {
+  return CATEGORY_ART[category] || communitySafeWebp
+}
 
 async function load() {
   const range = PRICE_RANGES.find((r) => r.label === priceRange.value)
@@ -137,6 +156,16 @@ onMounted(load)
 
 .inst-card__foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
 .inst-card__more { flex: none; font-size: 12px; color: $primary; }
+
+.inst-card__art {
+  display: block;
+  margin: -14px -16px 10px;
+  height: 108px;
+  background: linear-gradient(180deg, rgba(58, 111, 240, .08), rgba(18, 176, 164, .08));
+  overflow: hidden;
+}
+
+.inst-card__art img { width: 100%; height: 100%; object-fit: contain; padding: 4px 10px; }
 
 .inst-card__head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
 .inst-card__name { margin: 0; font-size: 14.5px; color: $text-1; }

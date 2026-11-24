@@ -1,65 +1,141 @@
 // ============================================================
-//  全局设计变量（浅色主题）
+//  全局设计令牌（浅色 / 深色两套）
+//
+//  设计：先把每个颜色落到 CSS 自定义属性上，再用 SCSS 变量作为
+//  别名指向这些自定义属性。这样组件里既有的 `color: $text-1`
+//  写法无需改动，就会自动跟随 `data-theme` 切换。
+// ============================================================
+
+:root,
+[data-theme='light'] {
+  // —— 品牌色 ——
+  --c-primary:      #3a6ff0;
+  --c-primary-dark: #2a56c4;
+  --c-primary-soft: #eaf0ff;
+  --c-teal:         #12b0a4;
+  --c-cyan:         #2fb6e0;
+  --c-amber:        #f2a63b;
+  --c-red:          #e5544b;
+  --c-green:        #28a86b;
+  --c-purple:       #7a5bf0;
+  --c-pink:         #e86fa8;
+
+  // —— 中性色 ——
+  --c-bg:           #f1f4f9;
+  --c-panel:        #ffffff;
+  --c-panel-sub:    #f7f9fd;
+  --c-border:       #e4e9f2;
+  --c-border-soft:  #eef1f7;
+
+  --c-text-1:       #17223a;   // 主标题
+  --c-text-2:       #5b6880;   // 正文
+  --c-text-3:       #6d7a8f;   // 辅助（白底对比度 4.05:1）
+
+  // —— 语义色（浅底上的深色文字 / 提示底色）——
+  --c-amber-ink:    #a86a12;
+  --c-green-ink:    #1d8b55;
+  --c-red-ink:      #c84242;
+  --c-warn-soft:    #fff5dc;
+  --c-warn-ink:     #9a6200;
+
+  // —— 特殊表面 ——
+  --c-card-bg:      rgba(255, 255, 255, .92);
+  --c-card-border:  rgba(213, 222, 237, .85);
+  --c-chart-mask:   rgba(255, 255, 255, .55);
+  --c-chart-stale:  rgba(255, 255, 255, .94);
+
+  --shadow-sm:      0 1px 2px rgba(23, 34, 58, .04);
+  --shadow-md:      0 2px 12px rgba(23, 34, 58, .07);
+  --shadow-lg:      0 8px 28px rgba(23, 34, 58, .10);
+  --shadow-xl:      0 24px 70px rgba(33, 58, 103, .12);
+
+  --scrollbar-thumb: rgba(91, 104, 128, .22);
+  --scrollbar-thumb-hover: rgba(91, 104, 128, .38);
+
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  // —— 品牌色（深底上略微提亮，保证文字与图标对比度）——
+  --c-primary:      #4d80f7;
+  --c-primary-dark: #6f9bff;
+  --c-primary-soft: rgba(77, 128, 247, .18);
+  --c-teal:         #2ec4b8;
+  --c-cyan:         #4cc4ea;
+  --c-amber:        #f2b455;
+  --c-red:          #f2766d;
+  --c-green:        #45c088;
+  --c-purple:       #9a80ff;
+  --c-pink:         #f08ab9;
+
+  // —— 中性色 ——
+  --c-bg:           #0d121c;
+  --c-panel:        #161d2b;
+  --c-panel-sub:    #1b2333;
+  --c-border:       #2a3448;
+  --c-border-soft:  #232c3d;
+
+  --c-text-1:       #e9eefb;
+  --c-text-2:       #b9c4d6;
+  --c-text-3:       #909db4;
+
+  // —— 语义色 ——
+  --c-amber-ink:    #e8b365;
+  --c-green-ink:    #62c79a;
+  --c-red-ink:      #f08b8b;
+  --c-warn-soft:    rgba(242, 166, 59, .16);
+  --c-warn-ink:     #f0c078;
+
+  // —— 特殊表面 ——
+  --c-card-bg:      rgba(22, 29, 44, .92);
+  --c-card-border:  rgba(60, 74, 99, .7);
+  --c-chart-mask:   rgba(13, 18, 28, .62);
+  --c-chart-stale:  rgba(26, 35, 51, .94);
+
+  --shadow-sm:      0 1px 2px rgba(0, 0, 0, .5);
+  --shadow-md:      0 2px 12px rgba(0, 0, 0, .45);
+  --shadow-lg:      0 8px 28px rgba(0, 0, 0, .5);
+  --shadow-xl:      0 24px 70px rgba(0, 0, 0, .55);
+
+  --scrollbar-thumb: rgba(180, 196, 220, .22);
+  --scrollbar-thumb-hover: rgba(180, 196, 220, .38);
+
+  color-scheme: dark;
+}
+
+// ============================================================
+//  SCSS 变量：全部指向 CSS 变量别名
 // ============================================================
 
 // —— 品牌色 ——
-$primary:        #3a6ff0;
-$primary-dark:   #2a56c4;
-$primary-soft:   #eaf0ff;
-$teal:           #12b0a4;
-$cyan:           #2fb6e0;
-$amber:          #f2a63b;
-$red:            #e5544b;
-$green:          #28a86b;
-$purple:         #7a5bf0;
-$pink:           #e86fa8;
+$primary:        var(--c-primary);
+$primary-dark:   var(--c-primary-dark);
+$primary-soft:   var(--c-primary-soft);
+$teal:           var(--c-teal);
+$cyan:           var(--c-cyan);
+$amber:          var(--c-amber);
+$red:            var(--c-red);
+$green:          var(--c-green);
+$purple:         var(--c-purple);
+$pink:           var(--c-pink);
 
 // —— 中性色 ——
-$bg:             #f1f4f9;
-$panel:          #ffffff;
-$panel-sub:      #f7f9fd;
-$border:         #e4e9f2;
-$border-soft:    #eef1f7;
+$bg:             var(--c-bg);
+$panel:          var(--c-panel);
+$panel-sub:      var(--c-panel-sub);
+$border:         var(--c-border);
+$border-soft:    var(--c-border-soft);
 
-$text-1:         #17223a;   // 主标题
-$text-2:         #5b6880;   // 正文
-$text-3:         #6d7a8f;   // 辅助（白底对比度 4.05:1，满足 3:1 的图标/UI 门槛）
+$text-1:         var(--c-text-1);
+$text-2:         var(--c-text-2);
+$text-3:         var(--c-text-3);
 
-$shadow-sm:      0 1px 2px rgba(23, 34, 58, .04);
-$shadow-md:      0 2px 12px rgba(23, 34, 58, .07);
-$shadow-lg:      0 8px 28px rgba(23, 34, 58, .10);
+$shadow-sm:      var(--shadow-sm);
+$shadow-md:      var(--shadow-md);
+$shadow-lg:      var(--shadow-lg);
+$shadow-xl:      var(--shadow-xl);
 
+// —— 尺寸常量（与主题无关）——
 $radius:         12px;
 $radius-sm:      8px;
 $gutter:         16px;
-
-:root {
-  --c-primary:      #{$primary};
-  --c-primary-dark: #{$primary-dark};
-  --c-primary-soft: #{$primary-soft};
-  --c-teal:         #{$teal};
-  --c-cyan:         #{$cyan};
-  --c-amber:        #{$amber};
-  --c-red:          #{$red};
-  --c-green:        #{$green};
-  --c-purple:       #{$purple};
-  --c-pink:         #{$pink};
-
-  --c-bg:           #{$bg};
-  --c-panel:        #{$panel};
-  --c-panel-sub:    #{$panel-sub};
-  --c-border:       #{$border};
-  --c-border-soft:  #{$border-soft};
-
-  --c-text-1:       #{$text-1};
-  --c-text-2:       #{$text-2};
-  --c-text-3:       #{$text-3};
-
-  --shadow-sm:      #{$shadow-sm};
-  --shadow-md:      #{$shadow-md};
-  --shadow-lg:      #{$shadow-lg};
-
-  --radius:         #{$radius};
-  --radius-sm:      #{$radius-sm};
-  --gutter:         #{$gutter};
-}

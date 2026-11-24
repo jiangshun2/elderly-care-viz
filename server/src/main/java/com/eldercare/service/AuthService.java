@@ -26,6 +26,8 @@ import java.util.concurrent.ConcurrentHashMap;
 public class AuthService {
     private static final Logger log = LoggerFactory.getLogger(AuthService.class);
     private static final int SESSION_HOURS = 8;
+    /** 勾选「记住我」时的会话有效期（30 天），普通登录仍为 8 小时 */
+    private static final int REMEMBER_SESSION_HOURS = 24 * 30;
     private static final int HASH_MAX_ITERATIONS = 1_000_000;
     private final SystemUserMapper userMapper;
     private final AuthSessionMapper sessionMapper;
@@ -36,11 +38,13 @@ public class AuthService {
     private static final String DUMMY_HASH = createDummyHash();
 
     @Transactional
-    public Map<String, Object> login(String username, String password, String clientAddress) {
+    public Map<String, Object> login(String username, String password, String clientAddress, boolean remember) {
         if (username == null || username.isBlank() || password == null || password.isEmpty()) {
             throw new IllegalArgumentException("请输入账号和密码");
         }
         String normalizedUsername = username.trim();
+        // 邮箱注册账号统一按小写匹配；历史上线开通的账号名不含 @，行为不变
+        if (normalizedUsername.indexOf('@') >= 0) normalizedUsername = normalizedUsername.toLowerCase(Locale.ROOT);
         String ip = clientAddress == null || clientAddress.isBlank() ? "unknown" : clientAddress;
         String accountKey = "account:" + normalizedUsername.toLowerCase(Locale.ROOT);
         String addressKey = "address:" + ip;
@@ -59,7 +63,8 @@ public class AuthService {
         loginAttemptService.clear(accountKey);
         loginAttemptService.clear(addressKey);
         String token = newToken();
-        LocalDateTime expiresAt = LocalDateTime.now().plusHours(SESSION_HOURS);
+        LocalDateTime expiresAt = LocalDateTime.now()
+                .plusHours(remember ? REMEMBER_SESSION_HOURS : SESSION_HOURS);
         AuthSession session = new AuthSession();
         session.setId(sha256(token));
         session.setUserId(user.getId());

@@ -25,10 +25,14 @@
         <el-form-item prop="password">
           <el-input v-model="form.password" autocomplete="current-password" placeholder="密码" type="password" show-password size="large" />
         </el-form-item>
+        <div v-if="!USE_MOCK" class="login-options">
+          <el-checkbox v-model="remember">记住我（30 天内免登录）</el-checkbox>
+        </div>
         <p v-if="error" class="login-error" role="alert">{{ error }}</p>
         <el-button type="primary" size="large" class="submit" :loading="loading" @click="submit">登录</el-button>
       </el-form>
       <p class="privacy-note">访问记录会按系统规定留痕。请勿使用共享账号。</p>
+      <p class="switch-note">还没有账号？<RouterLink to="/register">使用邮箱注册</RouterLink></p>
     </section>
     </div>
   </main>
@@ -38,7 +42,11 @@
 import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { login } from '@/api/modules/auth'
+import { USE_MOCK } from '@/api/request'
 import { useAppStore } from '@/stores/app'
+import {
+  disableRemember, enableRemember, getLastUsername, rememberLastUsername, setSessionAuth
+} from '@/utils/authStorage'
 import ArtImage from '@/components/ArtImage.vue'
 import heroWebp from '@/assets/illustrations/hero-login.webp'
 import heroPng from '@/assets/illustrations/hero-login.png'
@@ -48,7 +56,8 @@ const store = useAppStore()
 const formRef = ref()
 const loading = ref(false)
 const error = ref('')
-const form = reactive({ username: '', password: '' })
+const remember = ref(false)
+const form = reactive({ username: getLastUsername(), password: '' })
 const rules = {
   username: [{ required: true, message: '请输入账号', trigger: 'blur' }],
   password: [{ required: true, message: '请输入密码', trigger: 'blur' }]
@@ -59,9 +68,16 @@ async function submit() {
   loading.value = true
   error.value = ''
   try {
-    const result = await login(form)
-    sessionStorage.setItem('ACCESS_TOKEN', result.accessToken)
-    sessionStorage.setItem('AUTH_PROFILE', JSON.stringify(result.user))
+    const result = await login({
+      username: form.username,
+      password: form.password,
+      remember: USE_MOCK ? false : remember.value
+    })
+    setSessionAuth(result.accessToken, result.user)
+    // 勾选「记住我」才写 30 天 cookie；否则清除旧的持久令牌
+    if (!USE_MOCK && remember.value) enableRemember(result.accessToken, result.user)
+    else disableRemember()
+    rememberLastUsername(form.username.trim())
     store.setAuthorization(result.user)
     // 社区管理员进工作台；个人账号进个人中心
     const home = result.user.role === 'community_admin' ? '/dashboard' : '/my'
@@ -85,8 +101,12 @@ async function submit() {
 h1 { margin: 0; color: #1e2c44; font-size: 23px; }
 .intro { margin: 12px 0 26px; color: #75839a; font-size: 13px; line-height: 1.7; }
 .submit { width: 100%; margin-top: 4px; }
+.login-options { margin: -4px 0 14px; display: flex; align-items: center; justify-content: space-between; }
+.login-options :deep(.el-checkbox__label) { color: #5d6b83; font-size: 12.5px; }
 .login-error { color: #c84242; font-size: 12px; }
 .privacy-note { margin: 22px 0 0; color: #8793a8; font-size: 11px; text-align: center; }
+.switch-note { margin: 10px 0 0; color: #75839a; font-size: 12px; text-align: center; }
+.switch-note a { color: #3a6ff0; font-weight: 600; text-decoration: none; }
 @media (max-width: 900px) { .login-layout { grid-template-columns: minmax(0, 430px); } .login-hero { display: none; } }
 @media (max-width: 480px) { .login-card { padding: 30px 24px; } }
 </style>

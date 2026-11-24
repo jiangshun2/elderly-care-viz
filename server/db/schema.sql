@@ -12,12 +12,15 @@ SET FOREIGN_KEY_CHECKS = 0;
 
 DROP TABLE IF EXISTS sys_dict;
 DROP TABLE IF EXISTS sys_auth_session;
+DROP TABLE IF EXISTS sys_email_verification;
 DROP TABLE IF EXISTS sys_user;
 DROP TABLE IF EXISTS purchase;
 DROP TABLE IF EXISTS consultation;
 DROP TABLE IF EXISTS health_product;
 DROP TABLE IF EXISTS elder_course;
 DROP TABLE IF EXISTS institution;
+DROP TABLE IF EXISTS sys_field_policy;
+DROP TABLE IF EXISTS export_request;
 DROP TABLE IF EXISTS sys_account_permission;
 DROP TABLE IF EXISTS login_attempt;
 DROP TABLE IF EXISTS audit_log;
@@ -70,6 +73,23 @@ CREATE TABLE sys_auth_session (
   KEY idx_auth_session_user (user_id, expires_at),
   CONSTRAINT fk_auth_session_user FOREIGN KEY (user_id) REFERENCES sys_user (id)
 ) ENGINE = InnoDB COMMENT '登录会话及撤销状态';
+
+-- 邮箱注册验证码：每个邮箱一条记录，含发送频控（60 秒冷却 / 每日 10 次）
+CREATE TABLE sys_email_verification (
+  email            VARCHAR(128) NOT NULL COMMENT '注册邮箱（小写，兼作账号）',
+  code_hash        VARCHAR(128) NOT NULL COMMENT 'sha256(salt + ":" + code) 的 Base64',
+  salt             VARCHAR(64)  NOT NULL COMMENT '验证码哈希盐',
+  expires_at       DATETIME     NOT NULL COMMENT '验证码过期时间（5 分钟）',
+  last_sent_at     DATETIME     NOT NULL COMMENT '最近一次发送时间',
+  send_date        DATE         NOT NULL COMMENT '发送次数统计日期',
+  send_count_today INT          NOT NULL DEFAULT 1 COMMENT '当日已发送次数',
+  fail_count       INT          NOT NULL DEFAULT 0 COMMENT '连续校验失败次数',
+  used_at          DATETIME     DEFAULT NULL COMMENT '使用时间，非空表示已消费',
+  create_time      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  update_time      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (email),
+  KEY idx_email_verification_expire (expires_at)
+) ENGINE = InnoDB COMMENT '邮箱注册验证码与发送频控';
 
 -- ------------------------------------------------------------
 -- 1. 社区档案
@@ -310,7 +330,7 @@ CREATE TABLE emergency_event (
   dispatch_time DATETIME             DEFAULT NULL COMMENT '派单时间',
   arrive_time   DATETIME             DEFAULT NULL COMMENT '到达现场',
   finish_time   DATETIME             DEFAULT NULL COMMENT '处置完成',
-  response_time DECIMAL(4,1)         DEFAULT NULL COMMENT '响应时长（分钟）',
+  response_time DECIMAL(8,1)         DEFAULT NULL COMMENT '响应时长（分钟）',
   handle_time   DECIMAL(5,1)         DEFAULT NULL COMMENT '处置时长（分钟）',
   status        VARCHAR(16) NOT NULL COMMENT '待响应/已受理/已派单/处置中/已结案/误报/重复事件/历史状态',
   result        VARCHAR(64)          DEFAULT NULL COMMENT '处置结果',
@@ -443,6 +463,47 @@ CREATE TABLE sys_account_permission (
   PRIMARY KEY (user_id, module),
   KEY idx_permission_user (user_id)
 ) ENGINE = InnoDB COMMENT '个人账号可见模块授权';
+
+-- ------------------------------------------------------------
+-- 14. 导出审批与字段级权限
+-- ------------------------------------------------------------
+-- 导出申请：个人账号申请 → 社区管理员审批 → 通过后一次性下载
+CREATE TABLE export_request (
+  id             VARCHAR(24)  NOT NULL,
+  requester_id   VARCHAR(36)  NOT NULL,
+  requester_name VARCHAR(64)  NOT NULL,
+  role_key       VARCHAR(40)  NOT NULL,
+  type           VARCHAR(16)  NOT NULL COMMENT 'elders/orders/events',
+  community_id   VARCHAR(8)            DEFAULT NULL COMMENT '申请范围，空表示全部授权社区',
+  days           INT          NOT NULL DEFAULT 30,
+  fields         VARCHAR(255) NOT NULL DEFAULT '' COMMENT '申请字段（逗号分隔），空表示默认白名单',
+  reason         VARCHAR(255) NOT NULL DEFAULT '' COMMENT '申请理由',
+  status         VARCHAR(16)  NOT NULL DEFAULT 'pending' COMMENT 'pending 待审批/approved 已通过/rejected 已驳回/expired 已过期',
+  reviewer_id    VARCHAR(36)           DEFAULT NULL,
+  reviewer_name  VARCHAR(64)           DEFAULT NULL,
+  review_note    VARCHAR(255) NOT NULL DEFAULT '',
+  reviewed_at    DATETIME              DEFAULT NULL,
+  token          VARCHAR(64)           DEFAULT NULL COMMENT '下载凭据',
+  expires_at     DATETIME              DEFAULT NULL COMMENT '凭据有效期',
+  content        MEDIUMTEXT                     COMMENT '审批通过后生成的 CSV 内容',
+  rows_count     INT          NOT NULL DEFAULT 0,
+  downloaded_at  DATETIME              DEFAULT NULL,
+  created_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_export_request_status (status, created_at),
+  KEY idx_export_request_requester (requester_id, created_at),
+  KEY idx_export_request_token (token)
+) ENGINE = InnoDB COMMENT '导出申请与审批';
+
+-- 字段级权限：按角色定义每个资源可见的字段
+CREATE TABLE sys_field_policy (
+  role_key   VARCHAR(40)  NOT NULL,
+  resource   VARCHAR(24)  NOT NULL COMMENT 'elder/order/event/staff',
+  allowed    VARCHAR(255) NOT NULL COMMENT '可见字段（逗号分隔），* 表示全部',
+  updated_by VARCHAR(36)  NOT NULL,
+  updated_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (role_key, resource)
+) ENGINE = InnoDB COMMENT '角色字段可见策略';
 
 CREATE TABLE institution (
   id            VARCHAR(24)  NOT NULL,

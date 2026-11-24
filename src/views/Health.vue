@@ -1,5 +1,9 @@
 <template>
   <div class="page">
+    <div class="page-actions">
+      <ExportButton type="health" fields="核心指标/异常率趋势/慢病构成/年龄段画像/社区对比/异常明细" />
+      <ImportButton :types="['health-vitals', 'health-chronic']" @imported="loadData" />
+    </div>
     <PanelLoadStatus :state="panels.summary" @retry="loadPanel('summary')" />
     <!-- ===== 指标卡 ===== -->
     <section class="grid-12">
@@ -122,6 +126,8 @@
 
 <script setup>
 import EmptyArt from '@/components/EmptyArt.vue'
+import ExportButton from '@/components/ExportButton.vue'
+import ImportButton from '@/components/ImportButton.vue'
 import healthCareWebp from '@/assets/illustrations/health-care.webp'
 import healthCarePng from '@/assets/illustrations/health-care.png'
 import { ref, computed, onMounted, watch } from 'vue'
@@ -490,6 +496,11 @@ const filteredAbnormal = computed(() => {
 </script>
 
 <style lang="scss" scoped>
+.page-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: calc(4px - #{$gutter});
+}
 .level {
   display: inline-block;
   padding: 1px 7px;

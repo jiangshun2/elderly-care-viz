@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { COMMUNITIES } from '@/api/mock/communities'
+import { getToken } from '@/utils/authStorage'
 
 /**
  * 全局状态：社区筛选、时间范围、告警通知
@@ -73,7 +74,7 @@ export const useAppStore = defineStore('app', () => {
   async function loadTodo() {
     if (String(import.meta.env.VITE_USE_MOCK ?? 'true') === 'true') return
     // 访客没有令牌，请求会 401 并被拦截器跳回登录页，这里直接跳过
-    if (!sessionStorage.getItem('ACCESS_TOKEN')) return
+    if (!getToken()) return
     try {
       const { getTodoSummary } = await import('@/api/modules/todo')
       const data = await getTodoSummary()

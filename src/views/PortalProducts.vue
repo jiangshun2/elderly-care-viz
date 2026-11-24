@@ -11,6 +11,9 @@
 
       <div class="product-grid">
         <router-link v-for="row in list" :key="row.id" :to="`/portal/products/${row.id}`" class="product-card">
+          <span class="product-card__art">
+            <img :src="artOf(row.category)" :alt="`${row.category}商品示意插画`" width="460" height="393" loading="lazy" decoding="async" />
+          </span>
           <h3 class="product-card__name">{{ row.name }}</h3>
           <p class="product-card__meta">{{ row.category }} · {{ row.brand }}</p>
           <p class="product-card__intro">{{ row.intro }}</p>
@@ -49,6 +52,12 @@ import EmptyArt from '@/components/EmptyArt.vue'
 import { getProducts, purchaseProduct } from '@/api/modules/portal'
 import { useAppStore } from '@/stores/app'
 import homeServiceWebp from '@/assets/illustrations/home-service.webp'
+import wellnessWebp from '@/assets/illustrations/wellness.webp'
+import elderArchiveWebp from '@/assets/illustrations/elder-archive.webp'
+import institutionWebp from '@/assets/illustrations/institution.webp'
+import productMedicalWebp from '@/assets/illustrations/product-medical.webp'
+import productCareWebp from '@/assets/illustrations/product-care.webp'
+import productNutritionWebp from '@/assets/illustrations/product-nutrition.webp'
 import homeServicePng from '@/assets/illustrations/home-service.png'
 
 const router = useRouter()
@@ -62,6 +71,18 @@ const buyVisible = ref(false)
 const buying = ref(null)
 const quantity = ref(1)
 const submitting = ref(false)
+
+/** 按商品分类给出主题插画 */
+const CATEGORY_ART = {
+  营养保健: productNutritionWebp,
+  老年食品: productNutritionWebp,
+  护理用品: productCareWebp,
+  康复器械: productMedicalWebp
+}
+
+function artOf(category) {
+  return CATEGORY_ART[category] || wellnessWebp
+}
 
 async function load() {
   const data = await getProducts({ category: category.value || undefined, keyword: keyword.value || undefined, size: 60 })
@@ -119,6 +140,16 @@ onMounted(load)
   &:hover { transform: translateY(-2px); box-shadow: $shadow-md; border-color: rgba(242, 166, 59, .45); }
   &:focus-visible { outline: 2px solid $primary; outline-offset: 2px; }
 }
+
+.product-card__art {
+  display: block;
+  margin: -14px -16px 10px;
+  height: 104px;
+  background: linear-gradient(180deg, rgba(242, 166, 59, .1), rgba(58, 111, 240, .07));
+  overflow: hidden;
+}
+
+.product-card__art img { width: 100%; height: 100%; object-fit: contain; padding: 4px 10px; }
 
 .product-card__name { margin: 0; font-size: 14.5px; color: $text-1; }
 .product-card__meta { margin: 0; font-size: 12px; color: $text-3; }

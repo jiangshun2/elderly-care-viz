@@ -23,7 +23,7 @@
 | 框架 | Spring Boot 3.3.5 / JDK 21 |
 | 持久层 | MyBatis-Plus 3.5.9（`spring-boot3-starter` + `jsqlparser` 分页插件） |
 | 数据库 | MySQL 8.0（13 张原有业务表 + 2 张认证表 + 1 张事件处置历史表 + 2 张健康随访表 + 1 张工单操作历史表，InnoDB / utf8mb4） |
-| 文档 | Knife4j 4.5 + springdoc 2.6（`/doc.html`） |
+| 文档 | Knife4j 4.5 + springdoc 2.3（`/doc.html`） |
 | 构建 | Maven，产物为可执行 jar |
 
 ## 功能模块
@@ -73,7 +73,7 @@
 server/
 ├── pom.xml
 ├── db/
-│   ├── schema.sql            # 业务表、认证会话表和事件处置历史表建表脚本 + 字典初始数据
+│   ├── schema.sql            # 业务表、认证与治理表建表脚本 + 字典初始数据
 │   ├── gen-data.mjs          # 仿真数据生成器（固定种子，可复现）
 │   └── data.sql              # 生成产物（已 gitignore，随用随生成）
 └── src/main/java/com/eldercare/
@@ -97,7 +97,7 @@ npm run preview    # 预览生产构建
 ## 启动后端（SpringBoot + MyBatis-Plus + MySQL）
 
 ```bash
-# 1. 建库建表（业务表、认证会话表、事件处置历史表 + 字典数据）
+# 1. 建库建表（业务表、认证与治理表 + 字典数据）
 mysql -h127.0.0.1 -P3310 -uroot -p < server/db/schema.sql
 
 # 2. 生成仿真数据（复用固定种子，结果可复现）
@@ -106,12 +106,16 @@ node server/db/gen-data.mjs
 # 3. 导入数据
 mysql -h127.0.0.1 -P3310 -uroot -p eldercare < server/db/data.sql
 
-# 4. 交互生成初始账号口令哈希（不会写明文密码）；选择角色和社区范围
-node server/db/provision-user.mjs admin "机构负责人" institution_manager "*"
-# 一线人员账号需追加其 staff.id，例如：node server/db/provision-user.mjs nurse01 "张护理员" frontline_service C01 ST0001
-# 将程序输出的 INSERT 语句交给有权限的管理员执行。社区账号可用：community_social_worker C01,C02
+# 4. 治理表（导出审批、字段级权限；可重复执行，新库也建议跑一遍）
+mysql --default-character-set=utf8mb4 -h127.0.0.1 -P3310 -uroot -p eldercare < server/db/governance-migration.sql
 
-# 5. 启动服务（数据库口令通过环境变量提供）
+# 5. 交互生成初始账号口令哈希（不会写明文密码）；角色只有 community_admin / personal
+node server/db/provision-user.mjs admin "社区管理员" community_admin "*"
+# 个人账号可按需绑定服务人员编号，例如：node server/db/provision-user.mjs nurse01 "张护理员" personal C01 ST0001
+# 不绑定人员的个人账号（如机构账号/社工），社区范围用逗号列表：node server/db/provision-user.mjs social01 "李社工" personal C01,C02
+# 将程序输出的 INSERT 语句交给有权限的管理员执行。
+
+# 6. 启动服务（数据库口令通过环境变量提供）
 cd server
 DB_PASSWORD=你的密码 mvn spring-boot:run
 # 也可把口令写到 server/db.env.local（已被 .gitignore 的 *.local 忽略），再执行：
@@ -120,7 +124,7 @@ DB_PASSWORD=你的密码 mvn spring-boot:run
 
 - 服务端口 `8080`，接口文档：<http://127.0.0.1:8080/doc.html>
 - 连接串在 `server/src/main/resources/application.yml`，默认 `127.0.0.1:3310/eldercare`、账号 `root`，口令由环境变量 `DB_PASSWORD` 注入
-- 真实模式需要先建好认证表和业务操作历史表（新库 `schema.sql` 已包含；旧库依次运行 `server/db/auth-migration.sql`、`server/db/emergency-workflow-migration.sql`、`server/db/health-followup-migration.sql`、`server/db/service-order-workflow-migration.sql`、`server/db/notice-delivery-migration.sql`、`server/db/audit-migration.sql`）并创建账号；没有内置默认账号/密码。口令哈希生成器接受至少 12 位初始密码，支持 `platform_admin`、`institution_manager`、`community_social_worker`、`health_followup`、`service_dispatcher`、`frontline_service`、`emergency_duty`、`data_analyst` 角色。一线服务账号需在建号时额外绑定唯一服务人员编号
+- 真实模式需要先建好认证表和业务操作历史表（新库 `schema.sql` 已包含）并创建账号；没有内置默认账号/密码。旧库按 `server/db/portal-migration.sql`（要求 `sys_user.staff_id` 列已存在，即库已升级到服务工单流转版本；且必须最先执行）→ `server/db/governance-migration.sql` 顺序补跑，其余历史表已在 `schema.sql` 中，缺失时对照补建。口令哈希生成器接受至少 12 位初始密码，角色只有 `community_admin`（社区管理员）与 `personal`（个人账号）两种；个人账号可按需绑定唯一服务人员编号
 - 会话令牌保存在当前浏览器会话中，8 小时过期；后端逐请求检查会话、账号启用状态、角色模块及社区筛选范围。社区受限账号必须选择其已授权社区
 - 前端已把 `VITE_USE_MOCK` 置为 `false`、`vite.config.js` 已代理 `/api` → `127.0.0.1:8080`，起完后端直接 `npm run dev` 即可
 - 想回到离线演示：把 `.env.development` 的 `VITE_USE_MOCK` 改回 `true`，Mock 层完整保留

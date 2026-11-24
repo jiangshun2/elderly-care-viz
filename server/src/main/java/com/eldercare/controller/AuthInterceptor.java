@@ -43,12 +43,13 @@ public class AuthInterceptor implements HandlerInterceptor {
     /** 社区管理员可见的全部模块 */
     private static final Set<String> ADMIN_MODULES = Set.of(
             "overview", "health", "service", "emergency", "staff", "elder",
-            "todo", "export", "audit", "admin", "portal", "my", "institution", "auth"
+            "todo", "export", "import", "audit", "admin", "portal", "my", "institution", "auth"
     );
 
     /** 个人账号的固定模块（门户、个人中心、待办） */
     /** 个人账号固定模块：门户、个人中心、机构资料、待办，以及导出申请（直出仍需社区管理员） */
-    private static final Set<String> PERSONAL_BASE_MODULES = Set.of("portal", "my", "institution", "todo", "export", "auth");
+    /** import 仅用于让个人账号拿到空的导入能力列表；写接口由 ImportService 再校验社区管理员 */
+    private static final Set<String> PERSONAL_BASE_MODULES = Set.of("portal", "my", "institution", "todo", "export", "import", "auth");
 
     private final AuthService authService;
     private final AccountService accountService;
@@ -60,6 +61,9 @@ public class AuthInterceptor implements HandlerInterceptor {
         String uri = request.getRequestURI();
         if (!uri.startsWith("/api/v1/")) return true;
         if ("/api/v1/auth/login".equals(uri) && "POST".equalsIgnoreCase(request.getMethod())) return true;
+        // 邮箱注册：发送验证码与提交注册均无需登录
+        if ("/api/v1/auth/register".equals(uri) && "POST".equalsIgnoreCase(request.getMethod())) return true;
+        if ("/api/v1/auth/register/code".equals(uri) && "POST".equalsIgnoreCase(request.getMethod())) return true;
 
         // 门户下的 GET 全部可匿名浏览（含机构/课程/商品详情等子路径）
         boolean publicRead = "GET".equalsIgnoreCase(request.getMethod())
@@ -82,7 +86,8 @@ public class AuthInterceptor implements HandlerInterceptor {
             return reject(response, 403, "当前账号无权执行此操作或查看相关明细");
         }
         if (!"auth".equals(module) && !"portal".equals(module) && !"my".equals(module)
-                && !"institution".equals(module) && !"export".equals(module) && !principal.hasOrganizationScope()) {
+                && !"institution".equals(module) && !"export".equals(module) && !"import".equals(module)
+                && !principal.hasOrganizationScope()) {
             String communityId = request.getParameter("community");
             if (communityId == null || !principal.communityIds().contains(communityId)) {
                 return reject(response, 403, "请选择已授权社区，或联系管理员调整数据范围");

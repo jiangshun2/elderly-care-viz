@@ -60,6 +60,7 @@ export function getKpi() {
     servedToday: 1284,         // 今日服务人次
     serviceOrders: 18642,      // 累计服务工单
     emergencyToday: 17,        // 今日紧急事件
+    emergencyPending: 3,       // 待处置紧急事件
     responseAvg: 8.4,          // 平均响应时长（分钟）
     responseRate: 96.2,        // 5分钟响应达标率
     satisfaction: 4.7,         // 服务满意度（5分制）

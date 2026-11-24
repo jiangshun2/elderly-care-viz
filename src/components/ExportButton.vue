@@ -66,10 +66,13 @@ const isAdmin = computed(() => store.authorization?.role === 'community_admin')
 onMounted(async () => {
   try {
     capabilities.value = await getExportCapabilities()
-  } catch {
+  } catch (error) {
     capabilities.value = { types: [] }
+    // 有响应说明是权限/令牌问题，静默隐藏即可；无响应说明后端未就绪，明确提示一次
+    if (!error?.response) ElMessage.warning('导出服务暂不可用，请确认后端已启动后刷新页面')
   }
-  visible.value = true
+  // 无可用导出类型时不展示入口（静态演示或角色无导出权限）
+  visible.value = (capabilities.value.types || []).length > 0
 })
 
 function onClick() {
@@ -89,7 +92,8 @@ async function doDownload() {
     const result = await downloadExport(props.type, { days: store.days })
     ElMessage.success(`已导出（${result.filename}）`)
   } catch (error) {
-    if (!error?.response) ElMessage.error('导出失败，请重试')
+    // 有响应时拦截器已给出后端原因（权限不足 / 不支持的导出类型等），这里只兜底网络异常
+    if (!error?.response) ElMessage.error('导出失败：无法连接后端服务，请稍后重试')
   } finally {
     loading.value = false
   }
@@ -106,7 +110,7 @@ async function submit() {
     ElMessage.success(result.message || '申请已提交')
     dialogVisible.value = false
   } catch (error) {
-    if (!error?.response) ElMessage.error('提交失败，请重试')
+    if (!error?.response) ElMessage.error('提交失败：无法连接后端服务，请稍后重试')
   } finally {
     submitting.value = false
   }

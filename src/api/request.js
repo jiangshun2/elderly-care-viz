@@ -8,6 +8,7 @@
 import axios from 'axios'
 import { ElMessage } from 'element-plus'
 import { mockAdapter } from './mock'
+import { clearAuth, getToken } from '@/utils/authStorage'
 
 export const USE_MOCK = String(import.meta.env.VITE_USE_MOCK ?? 'true') === 'true'
 
@@ -28,7 +29,7 @@ if (USE_MOCK) {
 // —— 请求拦截：注入 token / 租户等公共头 ——
 request.interceptors.request.use(
   (config) => {
-    const token = sessionStorage.getItem('ACCESS_TOKEN')
+    const token = getToken()
     if (token) {
       config.headers.Authorization = `Bearer ${token}`
     }
@@ -54,8 +55,7 @@ request.interceptors.response.use(
         return res.data
       }
       if (res.code === 401 && response.config?.url !== '/auth/login') {
-        sessionStorage.removeItem('ACCESS_TOKEN')
-        sessionStorage.removeItem('AUTH_PROFILE')
+        clearAuth()
         window.location.hash = '#/login'
       }
       ElMessage.error(res.message || '请求失败')
@@ -63,20 +63,27 @@ request.interceptors.response.use(
     }
     return res
   },
-  (error) => {
+  async (error) => {
     const status = error?.response?.status
     // blob 请求失败时 response.data 是二进制，不能用它取 message
     const isBlob = error?.config?.responseType === 'blob'
     if (isBlob && status) {
-      ElMessage.error(`接口请求失败：导出未成功（HTTP ${status}）`)
+      // 后端出错时仍返回 JSON 错误体，读出来才能给出「为什么不能导出」而不是只报 HTTP 码
+      let detail = ''
+      try {
+        const text = await error.response.data?.text?.()
+        detail = JSON.parse(text)?.message || ''
+      } catch {
+        /* 非 JSON 错误体时退回状态码提示 */
+      }
+      ElMessage.error(detail ? `导出失败：${detail}` : `导出失败：接口返回 HTTP ${status}`)
       return Promise.reject(error)
     }
     const msg = status === 403
       ? '当前岗位没有查看该数据的权限'
       : (error?.response?.data?.message || error.message || '网络异常')
     if (status === 401) {
-      sessionStorage.removeItem('ACCESS_TOKEN')
-      sessionStorage.removeItem('AUTH_PROFILE')
+      clearAuth()
       window.location.hash = '#/login'
     }
     // 一个页面可能同时有多个面板失败，同一提示 3 秒内只弹一次，避免刷屏

@@ -1,5 +1,6 @@
 @use './variables.scss' as *;
 @use './grid.scss';
+@use './theme.scss';
 
 * {
   margin: 0;
@@ -13,6 +14,10 @@ body,
   width: 100%;
   height: 100%;
   overflow: hidden;
+}
+
+html {
+  background: $bg;
 }
 
 body {
@@ -55,11 +60,11 @@ a {
   height: 6px;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(91, 104, 128, .22);
+  background: var(--scrollbar-thumb);
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(91, 104, 128, .38);
+  background: var(--scrollbar-thumb-hover);
 }
 ::-webkit-scrollbar-track {
   background: transparent;

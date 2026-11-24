@@ -1,5 +1,9 @@
 <template>
   <div class="page">
+    <div class="page-actions">
+      <ExportButton type="staff" fields="核心指标/社区人员配置/岗位构成/响应时长分布/负荷满意度/技能雷达/人员档案" />
+      <ImportButton :types="['staff-roster', 'staff-skill']" @imported="loadData" />
+    </div>
     <PanelLoadStatus :state="panels.overview" @retry="loadPanel('overview')" />
     <!-- ===== 指标卡 ===== -->
     <section class="grid-12">
@@ -107,6 +111,8 @@
 
 <script setup>
 import EmptyArt from '@/components/EmptyArt.vue'
+import ExportButton from '@/components/ExportButton.vue'
+import ImportButton from '@/components/ImportButton.vue'
 import staffRosterWebp from '@/assets/illustrations/staff-roster.webp'
 import staffRosterPng from '@/assets/illustrations/staff-roster.png'
 import { ref, computed, onMounted, watch } from 'vue'
@@ -380,6 +386,12 @@ const filteredStaff = computed(() => {
 </script>
 
 <style lang="scss" scoped>
+.page-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: calc(4px - #{$gutter});
+}
+
 .legend-inline {
   display: flex;
   gap: 14px;

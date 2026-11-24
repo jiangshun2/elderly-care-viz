@@ -1,9 +1,11 @@
 package com.eldercare.controller;
 
 import com.eldercare.common.AuthPrincipal;
+import com.eldercare.common.BizException;
 import com.eldercare.common.R;
 import com.eldercare.service.AuditService;
 import com.eldercare.service.AuthService;
+import com.eldercare.service.RegistrationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
@@ -32,18 +34,35 @@ import java.util.Map;
 public class AuthController {
     private final AuthService authService;
     private final AuditService auditService;
+    private final RegistrationService registrationService;
 
     @Data
     public static class LoginRequest {
         private String username;
         private String password;
+        /** 勾选「记住我」时签发更长有效期的会话（30 天），默认 8 小时 */
+        private Boolean remember;
+    }
+
+    @Data
+    public static class RegisterCodeRequest {
+        private String email;
+    }
+
+    @Data
+    public static class RegisterRequest {
+        private String email;
+        private String code;
+        private String password;
+        private String confirmPassword;
     }
 
     @Operation(summary = "账号登录")
     @PostMapping("/login")
     public ResponseEntity<R<Map<String, Object>>> login(@RequestBody LoginRequest body, HttpServletRequest request) {
         try {
-            Map<String, Object> data = authService.login(body.getUsername(), body.getPassword(), request.getRemoteAddr());
+            Map<String, Object> data = authService.login(body.getUsername(), body.getPassword(),
+                    request.getRemoteAddr(), Boolean.TRUE.equals(body.getRemember()));
             @SuppressWarnings("unchecked")
             Map<String, Object> user = (Map<String, Object>) data.get("user");
             AuthPrincipal actor = new AuthPrincipal(
@@ -59,6 +78,35 @@ public class AuthController {
             // 只记录尝试的账号，不记录口令
             auditService.recordAnonymous(body.getUsername(), "LOGIN_FAIL", "auth", "登录失败：" + e.getMessage(), request);
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(R.fail(401, e.getMessage()));
+        }
+    }
+
+    @Operation(summary = "发送邮箱注册验证码")
+    @PostMapping("/register/code")
+    public R<Map<String, Object>> sendRegisterCode(@RequestBody RegisterCodeRequest body, HttpServletRequest request) {
+        try {
+            Map<String, Object> data = registrationService.sendCode(body.getEmail());
+            auditService.recordAnonymous(body.getEmail(), "REGISTER_CODE", "auth", "发送注册验证码成功", request);
+            return R.ok(data);
+        } catch (BizException e) {
+            auditService.recordAnonymous(body.getEmail(), "REGISTER_CODE_FAIL", "auth",
+                    "发送注册验证码失败：" + e.getMessage(), request);
+            throw e;
+        }
+    }
+
+    @Operation(summary = "邮箱注册个人账号")
+    @PostMapping("/register")
+    public R<Map<String, Object>> register(@RequestBody RegisterRequest body, HttpServletRequest request) {
+        try {
+            Map<String, Object> data = registrationService.register(
+                    body.getEmail(), body.getCode(), body.getPassword(), body.getConfirmPassword());
+            auditService.recordAnonymous(String.valueOf(data.get("username")), "REGISTER", "auth", "邮箱注册成功", request);
+            return R.ok(data);
+        } catch (BizException e) {
+            auditService.recordAnonymous(body.getEmail(), "REGISTER_FAIL", "auth",
+                    "邮箱注册失败：" + e.getMessage(), request);
+            throw e;
         }
     }
 

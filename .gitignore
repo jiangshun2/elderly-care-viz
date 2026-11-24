@@ -23,3 +23,18 @@ server/db/data.sql
 
 # 插画原始文件与抠图中间产物（只保留交付用的 webp/png）
 src/assets/illustrations/raw/
+
+# 本地工具产物：方案文档、截图、审查记录与分享包
+.trae/
+.trae-html-share-packages/
+.screenshots/
+
+# 临时脚本与 requests 兼容层
+scripts/.pyshim/
+scripts/.patch_card_art.py
+scripts/.tmp-cardart.mjs
+scripts/patch_art2.py
+
+# 根目录临时插画源文件（未被页面引用）
+community-eldercare.png
+src/assets/illustrations/hero-landing-clean.*

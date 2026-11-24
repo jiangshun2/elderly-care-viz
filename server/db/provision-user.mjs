@@ -2,10 +2,7 @@ import { randomBytes, randomUUID, pbkdf2Sync } from 'node:crypto'
 import { stdin, stdout } from 'node:process'
 
 const [username, displayName, role, communityScope, staffId = ''] = process.argv.slice(2)
-const roles = new Set([
-  'platform_admin', 'institution_manager', 'community_social_worker', 'health_followup',
-  'service_dispatcher', 'frontline_service', 'emergency_duty', 'data_analyst'
-])
+const roles = new Set(['community_admin', 'personal'])
 if (!username || !/^[A-Za-z0-9._-]{3,64}$/.test(username) || !displayName || !roles.has(role) || !communityScope) {
   console.error('用法：node server/db/provision-user.mjs <账号> <显示名> <角色> <* 或社区ID逗号列表>')
   console.error(`角色：${[...roles].join(', ')}`)
@@ -13,10 +10,6 @@ if (!username || !/^[A-Za-z0-9._-]{3,64}$/.test(username) || !displayName || !ro
 }
 if (communityScope !== '*' && !/^[A-Za-z0-9_-]+(?:,[A-Za-z0-9_-]+)*$/.test(communityScope)) {
   console.error('社区范围应为 * 或社区编号列表，例如 C01,C02')
-  process.exit(2)
-}
-if (role === 'frontline_service' && !/^[A-Za-z0-9_-]{1,16}$/.test(staffId)) {
-  console.error('一线服务人员账号必须关联服务人员编号，例如 ST0001')
   process.exit(2)
 }
 if (staffId && !/^[A-Za-z0-9_-]{1,16}$/.test(staffId)) {

@@ -360,10 +360,18 @@ function loadData() {
 onMounted(() => {
   loadData()
   loadPendingAcks()
+  // 进入页面即刷新红点，避免沿用上次的待办数
+  store.loadTodo()
 })
 watch(() => store.refreshKey, () => {
   loadData()
   loadPendingAcks()
+})
+// 切换社区后台账与红点一起刷新，保证两处数字同源
+watch(() => store.community, () => {
+  loadData()
+  loadPendingAcks()
+  store.loadTodo()
 })
 watch(() => store.days, () => loadPanel('trend'))
 
@@ -393,7 +401,8 @@ async function submitWorkflow() {
     await applyEventAction(selectedEvent.value.id, { ...workflow.value, note: workflow.value.note.trim() })
     ElMessage.success('处置记录已保存')
     workflowVisible.value = false
-    await loadData()
+    // 台账与红点立即同步，不依赖 SSE 推送到达
+    await Promise.all([loadData(), store.loadTodo()])
   } catch (error) {
     ElMessage.error(error?.response?.data?.message || error?.message || '处置失败，请刷新后重试')
   } finally {

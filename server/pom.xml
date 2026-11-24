@@ -21,13 +21,18 @@
     <java.version>21</java.version>
     <mybatis-plus.version>3.5.9</mybatis-plus.version>
     <knife4j.version>4.5.0</knife4j.version>
-    <springdoc.version>2.6.0</springdoc.version>
   </properties>
 
   <dependencies>
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-web</artifactId>
+    </dependency>
+
+    <!-- 邮箱注册验证码：SMTP 发信（QQ 邮箱使用授权码，配置全部来自环境变量） -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-mail</artifactId>
     </dependency>
 
     <!-- MyBatis-Plus：Spring Boot 3 必须使用 spring-boot3-starter，否则启动直接报错 -->
@@ -56,22 +61,12 @@
       <optional>true</optional>
     </dependency>
 
-    <!-- Knife4j 4.5.0 内置 springdoc 2.3.0，与 Boot 3.3 不兼容，此处显式抬到 2.6.0 -->
+    <!-- Knife4j 4.5.0 使用 springdoc 2.3.0；springdoc 2.4+ 把 getGroupConfigs() 的返回类型
+         从 List 改为 Set，会导致 Knife4j 启动/访问文档时抛 NoSuchMethodError，因此不要覆盖该传递依赖 -->
     <dependency>
       <groupId>com.github.xiaoymin</groupId>
       <artifactId>knife4j-openapi3-jakarta-spring-boot-starter</artifactId>
       <version>${knife4j.version}</version>
-      <exclusions>
-        <exclusion>
-          <groupId>org.springdoc</groupId>
-          <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
-        </exclusion>
-      </exclusions>
-    </dependency>
-    <dependency>
-      <groupId>org.springdoc</groupId>
-      <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
-      <version>${springdoc.version}</version>
     </dependency>
   </dependencies>
 
