@@ -157,7 +157,7 @@ const days = ref(store.days)
 
 /* ---------- 待办与超时 ---------- */
 const todo = computed(() => store.todo)
-const showTodo = computed(() => !isMock && todo.value.pending > 0)
+const showTodo = computed(() => todo.value.pending > 0)
 const todoLabel = computed(() => `待办 ${todo.value.pending} 项，其中超时 ${todo.value.overdue} 项`)
 const slaHint = computed(() => {
   const s = todo.value.sla

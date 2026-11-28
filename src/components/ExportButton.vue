@@ -1,6 +1,8 @@
 <template>
   <span class="export-wrap">
-    <el-button v-if="visible" size="small" :loading="loading" @click="onClick">{{ isAdmin ? '导出 CSV' : '申请导出' }}</el-button>
+    <el-button v-if="visible" size="small" :loading="loading" :title="USE_MOCK ? '静态演示模式：CSV 导出需要连接后端服务' : ''" @click="onClick">
+      {{ isAdmin ? '导出 CSV' : '申请导出' }}
+    </el-button>
 
     <!-- 个人账号：提交导出申请，等待社区管理员审批 -->
     <el-dialog v-model="dialogVisible" title="申请导出" width="min(480px, 94vw)">
@@ -41,6 +43,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { downloadExport, submitExportRequest, getExportCapabilities } from '@/api/modules/exportApi'
+import { USE_MOCK } from '@/api/request'
 import { useAppStore } from '@/stores/app'
 
 const props = defineProps({
@@ -64,6 +67,11 @@ const days = computed(() => store.days)
 const isAdmin = computed(() => store.authorization?.role === 'community_admin')
 
 onMounted(async () => {
+  // 静态演示没有后端，直接展示入口，点击时给出明确提示
+  if (USE_MOCK) {
+    visible.value = true
+    return
+  }
   try {
     capabilities.value = await getExportCapabilities()
   } catch (error) {
@@ -76,6 +84,10 @@ onMounted(async () => {
 })
 
 function onClick() {
+  if (USE_MOCK) {
+    ElMessage.info('静态演示模式：CSV 导出需要社区后端与数据库，当前仅展示界面')
+    return
+  }
   if (isAdmin.value) {
     doDownload()
     return

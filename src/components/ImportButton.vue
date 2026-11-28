@@ -1,6 +1,6 @@
 <template>
   <span class="import-wrap">
-    <el-button v-if="visible" size="small" :loading="submitting" @click="openDialog">导入 CSV</el-button>
+    <el-button v-if="visible" size="small" :loading="submitting" :title="USE_MOCK ? '静态演示模式：CSV 导入需要连接后端服务' : ''" @click="openDialog">导入 CSV</el-button>
 
     <el-dialog v-model="dialogVisible" title="导入 CSV" width="min(640px, 94vw)" @closed="reset">
       <el-form label-position="top">
@@ -66,6 +66,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { getImportCapabilities, submitImport, downloadImportTemplate } from '@/api/modules/importApi'
+import { USE_MOCK } from '@/api/request'
 import { useAppStore } from '@/stores/app'
 
 const props = defineProps({
@@ -89,10 +90,12 @@ const availableTypes = computed(() => {
   return props.types.map((type) => map.get(type)).filter(Boolean)
 })
 
-/** 与导出保持一致：仅社区管理员且存在可用类型时露出入口 */
-const visible = computed(() => store.authorization?.role === 'community_admin' && availableTypes.value.length > 0)
+/** 与导出保持一致：仅社区管理员且存在可用类型时露出入口；静态演示保留入口并提示不可用 */
+const visible = computed(() => store.authorization?.role === 'community_admin'
+  && (USE_MOCK ? props.types.length > 0 : availableTypes.value.length > 0))
 
 onMounted(async () => {
+  if (USE_MOCK) return
   try {
     capabilities.value = await getImportCapabilities()
   } catch (error) {
@@ -102,6 +105,10 @@ onMounted(async () => {
 })
 
 function openDialog() {
+  if (USE_MOCK) {
+    ElMessage.info('静态演示模式：CSV 导入需要社区后端与数据库，当前仅展示界面')
+    return
+  }
   form.type = availableTypes.value[0]?.type || ''
   result.value = null
   fileName.value = ''

@@ -136,11 +136,42 @@ function applyMockEventAction(id, config, params) {
   return null
 }
 
+/** 待办汇总：与台账使用同一份内存数据，保证红点数与列表一致 */
+function todoSummary(params = {}) {
+  const activeEventStatuses = ['待响应', '已受理', '已派单', '处置中']
+  const activeOrderStatuses = ['待审核', '待派单', '待接单', '已接单', '服务中', '待确认', '待回访']
+  const community = params.community && params.community !== 'all' ? params.community : ''
+  const events = eventList({ size: 60, community }).list
+  const orders = orderList({ size: 60, community }).list
+  const emergencyPending = events.filter((row) => activeEventStatuses.includes(row.status)).length
+  const ordersPending = orders.filter((row) => activeOrderStatuses.includes(row.status)).length
+  return {
+    community,
+    generatedAt: new Date().toLocaleString('zh-CN', { hour12: false }),
+    pending: emergencyPending + ordersPending,
+    overdue: 0,
+    emergency: {
+      pending: emergencyPending,
+      overdue: 0,
+      unaccepted: events.filter((row) => row.status === '待响应').length
+    },
+    orders: {
+      pending: ordersPending,
+      overdue: 0,
+      waitingDispatch: orders.filter((row) => row.status === '待派单').length
+    },
+    followup: { pending: 0, overdue: 0 },
+    escalations: { pendingAck: 0 },
+    sla: { '紧急': { '受理': 5, '到场': 15 }, '待派单': 30 }
+  }
+}
+
 /** 路由表：key = "get /api/v1/xxx" */
 const routes = {
   // —— 总览 ——
   'get /api/v1/overview/kpi': () => mock.getKpi(),
   'get /api/v1/overview/notices': () => mock.getNotices(),
+  'get /api/v1/todo/summary': (p) => todoSummary(p),
 
   // —— 健康指标 ——
   'get /api/v1/health/summary': () => mock.getHealthSummary(),

@@ -72,7 +72,6 @@ export const useAppStore = defineStore('app', () => {
   }
   /** 拉取待办与超时汇总，失败时静默降级（不影响页面其他数据） */
   async function loadTodo() {
-    if (String(import.meta.env.VITE_USE_MOCK ?? 'true') === 'true') return
     // 访客没有令牌，请求会 401 并被拦截器跳回登录页，这里直接跳过
     if (!getToken()) return
     try {

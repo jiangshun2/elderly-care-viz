@@ -267,7 +267,7 @@ const workflow = ref({ action: '', staffId: '', note: '' })
 const historyVisible = ref(false)
 
 /* ---------- 超时升级 ---------- */
-const canEscalate = computed(() => isMock || hasEmergencyModule.value)
+const canEscalate = computed(() => !isMock && hasEmergencyModule.value)
 const canAck = computed(() => !isMock && store.authorization?.role === 'community_admin')
 const pendingAcks = ref([])
 const escalateVisible = ref(false)
