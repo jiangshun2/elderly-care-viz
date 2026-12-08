@@ -14,7 +14,8 @@ spring:
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
     # 口令来源：DB_PASSWORD 环境变量优先；未设置时回退到 db.env.local（见上方 spring.config.import）
-    url: jdbc:mysql://127.0.0.1:3310/eldercare?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true
+    # DB_URL 用来指向本机实际端口。默认仍是文档里的 3310，不把口令写进这个文件。
+    url: ${DB_URL:jdbc:mysql://127.0.0.1:3310/eldercare?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true}
     username: ${DB_USERNAME:root}
     password: ${DB_PASSWORD:}
     hikari:

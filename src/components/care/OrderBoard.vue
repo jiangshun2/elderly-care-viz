@@ -70,11 +70,11 @@
         </div>
 
         <div v-else-if="role === 'community'" class="actions">
-          <label v-if="current.status === '待评估'">指派
+          <label v-if="current.status === '待评估' || current.status === '待审核'">指派
             <select v-model="assignee"><option value="">稍后派单</option><option>王老师</option><option>李师傅</option><option>陈老师</option></select>
           </label>
-          <button v-if="current.status === '待评估'" type="button" @click="runReview('approve')">审核通过</button>
-          <button v-if="current.status === '待评估'" type="button" @click="askReason('reject')">驳回</button>
+          <button v-if="current.status === '待评估' || current.status === '待审核'" type="button" @click="runReview('approve')">审核通过</button>
+          <button v-if="current.status === '待评估' || current.status === '待审核'" type="button" @click="askReason('reject')">驳回</button>
           <label v-if="current.status === '待派单' || current.status === '待接单'">改派给
             <select v-model="assignee"><option>王老师</option><option>李师傅</option><option>陈老师</option></select>
           </label>
@@ -164,25 +164,26 @@ function refreshCurrent() {
   if (!current.value) return
   current.value = care.orders.find((item) => item.id === current.value.id) || null
 }
-function apply(result) {
+async function apply(result) {
+  const resolved = await result
   busy.value = false
-  if (!result.ok) {
-    formError.value = result.message
+  if (!resolved?.ok) {
+    formError.value = resolved?.message || '操作失败'
     return false
   }
   formError.value = ''
   refreshCurrent()
   return true
 }
-function runStaff(action, payload) {
+async function runStaff(action, payload) {
   if (busy.value || !current.value) return
   busy.value = true
-  apply(care.staffOrder(current.value.id, action, payload, actorName.value))
+  await apply(care.staffOrder(current.value.id, action, payload, actorName.value))
 }
-function runReview(decision) {
+async function runReview(decision) {
   if (busy.value || !current.value) return
   busy.value = true
-  apply(care.reviewOrder(current.value.id, { decision, assignee: assignee.value, actor: actorName.value }))
+  await apply(care.reviewOrder(current.value.id, { decision, assignee: assignee.value, actor: actorName.value }))
 }
 function askReason(action) {
   reasonAction.value = action
@@ -190,7 +191,7 @@ function askReason(action) {
   formError.value = ''
   reasonOpen.value = true
 }
-function submitReason() {
+async function submitReason() {
   if (!current.value) return
   busy.value = true
   let result
@@ -199,19 +200,19 @@ function submitReason() {
   else if (reasonAction.value === 'reject') result = care.reviewOrder(current.value.id, { decision: 'reject', reason: reason.value, actor: actorName.value })
   else if (reasonAction.value === 'assign') result = care.reviewOrder(current.value.id, { decision: 'assign', assignee: assignee.value, reason: reason.value, actor: actorName.value })
   else result = care.confirmOrder(current.value.id, { by: actorName.value, ok: false, reason: reason.value })
-  if (apply(result)) reasonOpen.value = false
+  if (await apply(result)) reasonOpen.value = false
 }
-function confirm(passed) {
+async function confirm(passed) {
   if (!current.value) return
   busy.value = true
-  apply(care.confirmOrder(current.value.id, { by: actorName.value, ok: passed, reason: '' }))
+  await apply(care.confirmOrder(current.value.id, { by: actorName.value, ok: passed, reason: '' }))
 }
-function sendFeedback(kind) {
+async function sendFeedback(kind) {
   if (!current.value) return
   busy.value = true
-  apply(care.feedbackOrder(current.value.id, { by: actorName.value, kind, note: feedback.value, score: score.value }))
+  await apply(care.feedbackOrder(current.value.id, { by: actorName.value, kind, note: feedback.value, score: score.value }))
 }
-function nextWizard() {
+async function nextWizard() {
   formError.value = ''
   if (wizard.value === 1) {
     wizard.value = 2
@@ -227,7 +228,7 @@ function nextWizard() {
   }
   const elderId = props.elderId || care.selectedElderId || care.SELF_ELDER_ID
   busy.value = true
-  const result = care.createOrder({ elderId, type: draft.type, expectAt: draft.expectAt, note: draft.note, creator: actorName.value })
+  const result = await care.createOrder({ elderId, type: draft.type, expectAt: draft.expectAt, note: draft.note, creator: actorName.value })
   busy.value = false
   if (!result.ok) {
     formError.value = result.message

@@ -3,6 +3,7 @@ package com.eldercare.service;
 import com.eldercare.common.BizException;
 import com.eldercare.entity.EmailVerification;
 import com.eldercare.entity.SystemUser;
+import com.eldercare.mapper.CareLoopMapper;
 import com.eldercare.mapper.EmailVerificationMapper;
 import com.eldercare.mapper.SystemUserMapper;
 import lombok.RequiredArgsConstructor;
@@ -43,6 +44,7 @@ public class RegistrationService {
     private final SystemUserMapper userMapper;
     private final AuthService authService;
     private final SmtpMailService mailService;
+    private final CareLoopMapper careLoopMapper;
 
     /** 发送注册验证码。先发信成功再落库，发送失败不消耗每日次数。 */
     public Map<String, Object> sendCode(String rawEmail) {
@@ -109,7 +111,8 @@ public class RegistrationService {
      * 真正的数据写入在验证通过之后，唯一键冲突仍会回滚。
      */
     @Transactional(noRollbackFor = BizException.class)
-    public Map<String, Object> register(String rawEmail, String code, String password, String confirmPassword) {
+    public Map<String, Object> register(String rawEmail, String code, String password, String confirmPassword,
+                                        String accountType, String elderId) {
         String email = normalizeEmail(rawEmail);
         if (code == null || !code.trim().matches("\\d{6}")) {
             throw new BizException("请输入 6 位邮箱验证码");
@@ -145,8 +148,16 @@ public class RegistrationService {
         user.setUsername(email);
         user.setDisplayName(displayNameOf(email));
         user.setPasswordHash(authService.encodePassword(password));
-        user.setRoleKey("personal");
-        user.setCommunityScope("*");
+        String role = normalizeAccountType(accountType);
+        user.setRoleKey(role);
+        // 自助注册不能拿到全社区。老人看本人档案，子女看审核通过的绑定。
+        user.setCommunityScope("");
+        if ("elder".equals(role) && elderId != null && !elderId.isBlank()) {
+            String archiveId = elderId.trim();
+            if (careLoopMapper.selectElderExists(archiveId) == null) throw new BizException("没有找到这个老人编号");
+            if (careLoopMapper.selectOtherElderAccount(archiveId, "") != null) throw new BizException("这份档案已经绑定了其他老人账号");
+            user.setElderId(archiveId);
+        }
         user.setEnabled(true);
         try {
             userMapper.insert(user);
@@ -159,8 +170,17 @@ public class RegistrationService {
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("username", email);
-        result.put("message", "注册成功，请使用邮箱和密码登录");
+        result.put("role", role);
+        result.put("message", "elder".equals(role) ? "老人账号注册成功，请登录老人端" : "子女账号注册成功，请登录子女端");
         return result;
+    }
+
+    /** 注册页只能产生老人或子女。缺省按子女处理，是因为家属协同是自助注册的主要场景。 */
+    private static String normalizeAccountType(String accountType) {
+        String value = accountType == null ? "" : accountType.trim().toLowerCase();
+        if (value.isEmpty() || "family".equals(value)) return "family";
+        if ("elder".equals(value)) return "elder";
+        throw new BizException("注册只能选择老人账号或子女账号");
     }
 
     private static String normalizeEmail(String rawEmail) {

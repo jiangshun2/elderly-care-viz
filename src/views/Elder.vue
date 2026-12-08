@@ -43,9 +43,9 @@
         <div class="elder-health-note"><AppIcon name="info" :size="18" /><span><strong>健康小提示</strong><small>这些数字只帮助您了解今天的情况，不能代替医生诊断。</small></span><button type="button" @click="showToast('已通知社区，工作人员会按授权查看提醒')">联系社区</button></div>
       </section>
 
-      <OrderBoard v-else-if="section === 'service'" role="elder" :elder-id="care.SELF_ELDER_ID" actor="张阿姨" large />
-      <FollowupBoard v-else-if="section === 'followup'" role="elder" :elder-id="care.SELF_ELDER_ID" />
-      <EventBoard v-else-if="section === 'emergency'" role="elder" :elder-id="care.SELF_ELDER_ID" />
+      <OrderBoard v-else-if="section === 'service'" role="elder" :elder-id="mine" actor="老人本人" large />
+      <FollowupBoard v-else-if="section === 'followup'" role="elder" :elder-id="mine" />
+      <EventBoard v-else-if="section === 'emergency'" role="elder" :elder-id="mine" />
 
       <section v-else class="elder-section elder-panel elder-notice">
         <div class="elder-section__head"><div><h2>通知消息</h2></div><span class="elder-status elder-status--amber">{{ notices.length }} 条</span></div>
@@ -65,6 +65,7 @@ import DataFreshness from '@/components/care/DataFreshness.vue'
 import EventBoard from '@/components/care/EventBoard.vue'
 import FollowupBoard from '@/components/care/FollowupBoard.vue'
 import OrderBoard from '@/components/care/OrderBoard.vue'
+import { USE_MOCK } from '@/api/request'
 import { useCareLoopStore } from '@/stores/careLoop'
 import { clearAuth } from '@/utils/authStorage'
 
@@ -73,11 +74,12 @@ const route = useRoute()
 const care = useCareLoopStore()
 const section = computed(() => route.meta.section || 'home')
 const toast = ref('')
-const vitals = computed(() => care.vitalsOf(care.SELF_ELDER_ID))
-const notices = computed(() => care.noticesFor('elder', care.SELF_ELDER_ID))
-const activeOrder = computed(() => care.primaryOrder(care.SELF_ELDER_ID))
-const followup = computed(() => care.primaryFollowup(care.SELF_ELDER_ID))
-const openEvent = computed(() => care.openEvent(care.SELF_ELDER_ID))
+const mine = computed(() => care.state.selfElderId || care.state.selectedElderId || (USE_MOCK ? care.SELF_ELDER_ID : ''))
+const vitals = computed(() => care.vitalsOf(mine.value))
+const notices = computed(() => care.noticesFor('elder', mine.value))
+const activeOrder = computed(() => care.primaryOrder(mine.value))
+const followup = computed(() => care.primaryFollowup(mine.value))
+const openEvent = computed(() => care.openEvent(mine.value))
 const latestVital = computed(() => {
   const item = vitals.value[0]
   return item ? `${item.label} ${item.value} ${item.unit}` : '暂无测量'

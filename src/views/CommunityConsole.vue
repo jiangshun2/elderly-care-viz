@@ -46,6 +46,8 @@ import ChartBox from '@/components/ChartBox.vue'
 import BindingPanel from '@/components/care/BindingPanel.vue'
 import EventBoard from '@/components/care/EventBoard.vue'
 import OrderBoard from '@/components/care/OrderBoard.vue'
+import { USE_MOCK } from '@/api/request'
+import { summary as loadCareSummary } from '@/api/modules/care'
 import { theme } from '@/composables/useTheme'
 import { useCareLoopStore } from '@/stores/careLoop'
 import { clearAuth } from '@/utils/authStorage'
@@ -66,7 +68,17 @@ const openEvents = computed(() => care.events.filter((item) => !['已结案', '�
 function cssVar(name) {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim()
 }
-const kpis = [{ label: '在册老人', value: '3,860', note: '较上月 +2.4%', icon: 'user', tone: 'blue' }, { label: '高风险老人', value: '120', note: '需要优先关注', icon: 'alert', tone: 'red' }, { label: '服务完成率', value: '94.6%', note: '较上周期 +3.1%', icon: 'service', tone: 'teal' }, { label: '紧急事件', value: '3', note: '1 项待受理', icon: 'emergency', tone: 'amber' }]
+const kpis = ref([{ label: '在册老人', value: '3,860', note: '较上月 +2.4%', icon: 'user', tone: 'blue' }, { label: '高风险老人', value: '120', note: '需要优先关注', icon: 'alert', tone: 'red' }, { label: '服务完成率', value: '94.6%', note: '模拟汇总', icon: 'service', tone: 'teal' }, { label: '紧急事件', value: '3', note: '1 项待受理', icon: 'emergency', tone: 'amber' }])
+if (!USE_MOCK) {
+  loadCareSummary('C01').then((data) => {
+    kpis.value = [
+      { label: '在册老人', value: String(data.elders), note: '档案实数', icon: 'user', tone: 'blue' },
+      { label: '高风险老人', value: String(data.highRisk), note: '高风险与极高风险', icon: 'alert', tone: 'red' },
+      { label: '未完成工单', value: String(data.openOrders), note: '不含已完成和已取消', icon: 'service', tone: 'teal' },
+      { label: '未结案事件', value: String(data.openEvents), note: `随访 ${data.openFollowups} · 待审绑定 ${data.pendingBindings}`, icon: 'emergency', tone: 'amber' }
+    ]
+  }).catch(() => {})
+}
 const riskTrend = [{ day: '11/09', value: 52 }, { day: '11/14', value: 64 }, { day: '11/19', value: 45 }, { day: '11/24', value: 70 }, { day: '11/29', value: 48 }, { day: '12/04', value: 56 }, { day: '12/08', value: 39 }]
 const staffLoad = [{ name: '王老师', role: '健康随访员', load: 82 }, { name: '李师傅', role: '护理服务员', load: 64 }, { name: '陈老师', role: '应急处置员', load: 46 }]
 const resources = [{ label: '服务人员', value: '86', note: '今日在岗', icon: 'staff' }, { label: '服务项目', value: '24', note: '可申请', icon: 'service' }, { label: '养老机构', value: '12', note: '合作中', icon: 'building' }, { label: '课程资源', value: '36', note: '本月开放', icon: 'calendar' }]

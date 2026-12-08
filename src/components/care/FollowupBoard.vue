@@ -120,13 +120,13 @@ function open(item) {
   formError.value = ''
 }
 
-function submit() {
+async function submit() {
   if (busy.value || !current.value) return
   busy.value = true
   formError.value = ''
-  const result = care.submitFollowup(current.value.id, { ...form })
+  const result = await care.submitFollowup(current.value.id, { ...form })
   busy.value = false
-  if (!result.ok) {
+  if (!result?.ok) {
     formError.value = result.message
     return
   }

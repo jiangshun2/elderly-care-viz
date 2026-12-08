@@ -78,16 +78,16 @@ function reload() {
   loading.value = true
   window.setTimeout(() => { loading.value = false }, 200)
 }
-function submit() {
+async function submit() {
   busy.value = true
-  const result = care.requestBinding({ elderCode: elderCode.value.trim(), relation: relation.value, scopes: scopes.value })
+  const result = await care.requestBinding({ elderCode: elderCode.value.trim(), relation: relation.value, scopes: scopes.value })
   busy.value = false
-  message.value = result.message
-  if (result.ok) elderCode.value = ''
+  message.value = result?.message || '提交失败'
+  if (result?.ok) elderCode.value = ''
 }
-function review(item, pass) {
-  const result = care.reviewBinding(item.id, { pass, reason: '', expires: '2027-12-31' })
-  message.value = result.message
+async function review(item, pass) {
+  const result = await care.reviewBinding(item.id, { pass, reason: '', expires: '2027-12-31' })
+  message.value = result?.message || '审核失败'
 }
 function openReject(item) {
   pending.value = item
@@ -99,15 +99,15 @@ function openRevoke(item) {
   pendingMode.value = 'revoke'
   reason.value = ''
 }
-function confirmPending() {
+async function confirmPending() {
   if (!pending.value) return
   busy.value = true
   const result = pendingMode.value === 'revoke'
-    ? care.revokeBinding(pending.value.id, reason.value)
-    : care.reviewBinding(pending.value.id, { pass: false, reason: reason.value })
+    ? await care.revokeBinding(pending.value.id, reason.value)
+    : await care.reviewBinding(pending.value.id, { pass: false, reason: reason.value })
   busy.value = false
-  message.value = result.message
-  if (result.ok) pending.value = null
+  message.value = result?.message || '处理失败'
+  if (result?.ok) pending.value = null
 }
 reload()
 </script>

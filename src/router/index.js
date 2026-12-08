@@ -1,6 +1,7 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 import BasicLayout from '@/layouts/BasicLayout.vue'
 import { USE_MOCK } from '@/api/request'
+import { useCareLoopStore } from '@/stores/careLoop'
 import { getCurrentUser } from '@/api/modules/auth'
 import { useAppStore } from '@/stores/app'
 import { clearAuth, getSessionProfile, getToken, hasPersistentToken, setSessionAuth } from '@/utils/authStorage'
@@ -408,6 +409,9 @@ router.beforeEach(async (to) => {
     const current = sessionStorage.getItem('ROLE_DEMO_ROLE')
     if (!current) return { name: 'Login', query: { redirect: to.fullPath, role: demoRole } }
     if (current !== demoRole) return { path: ROLE_DEMO_HOME[current] || '/demo' }
+    if (!USE_MOCK) {
+      try { await useCareLoopStore().hydrate() } catch { /* 接口失败时页面保留空列表，不把模拟数据填回去 */ }
+    }
     return true
   }
   if (USE_MOCK) {

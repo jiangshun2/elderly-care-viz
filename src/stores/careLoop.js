@@ -1,5 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
+import { USE_MOCK } from '@/api/request'
+import * as careApi from '@/api/modules/care'
 
 /**
  * 五端共用的演示业务闭环。
@@ -42,6 +44,7 @@ function seed() {
     version: 1,
     updatedAt: formatNow(),
     selectedElderId: SELF_ELDER_ID,
+    selfElderId: SELF_ELDER_ID,
     filters: { community: '西湖社区', range: '近 30 天', cohort: '已建档老人' },
     elders: [
       { id: 'E1001', name: '张阿姨', gender: '女', age: 78, community: '西湖社区', address: '西湖社区 3 栋 201', phone: '13800001001', risk: '高风险', relation: '女儿', measure: '血压 156/92 · 今天 09:10', task: '异常复核' },
@@ -230,18 +233,89 @@ function loadState() {
   }
 }
 
+/** 真实后端模式下不要先铺一份假数据，否则会把库里的记录盖住。 */
+function emptyState() {
+  const data = seed()
+  data.elders = []
+  data.vitals = {}
+  data.bindings = []
+  data.followups = []
+  data.orders = []
+  data.events = []
+  data.notices = []
+  data.selectedElderId = ''
+  data.selfElderId = ''
+  return data
+}
+
+function sqlTime(value) {
+  const text = String(value || '').trim()
+  if (!text) return ''
+  const normalized = text.replace('T', ' ')
+  return normalized.length === 16 ? `${normalized}:00` : normalized
+}
+
 const ORDER_RANK = ['待确认', '服务中', '已接单', '待接单', '待派单', '待评估', '待评价', '未完成', '投诉处理中']
 
 export const useCareLoopStore = defineStore('careLoop', () => {
-  const state = ref(loadState())
+  const state = ref(USE_MOCK ? loadState() : emptyState())
 
   watch(state, (value) => {
+    if (!USE_MOCK) return
     try {
       sessionStorage.setItem(STORAGE_KEY, JSON.stringify(value))
     } catch {
       /* 会话存储不可用时只保留内存态，避免演示中断 */
     }
   }, { deep: true })
+
+  function applyRemote(data) {
+    const vitals = {}
+    state.value.elders = (data.elders || []).map((item) => {
+      vitals[item.id] = item.vitals || []
+      return {
+        id: item.id, name: item.name, gender: item.gender, age: item.age, community: item.community,
+        address: item.address || '无查看权限', phone: '无查看权限', risk: item.risk, relation: '',
+        measure: item.lastCheck || '', task: ''
+      }
+    })
+    state.value.vitals = vitals
+    state.value.bindings = data.bindings || []
+    state.value.followups = (data.followups || []).map((item) => ({
+      id: String(item.id), elderId: item.elderId, metric: item.metric, value: String(item.value),
+      ruleVersion: item.ruleVersion || '', level: item.level, status: item.status, owner: item.owner || '',
+      due: item.due || '', timeline: item.timeline || [], records: []
+    }))
+    state.value.orders = (data.orders || []).map((item) => ({
+      id: item.id, elderId: item.elderId, type: item.type, priority: item.priority || '常规', status: item.status,
+      assignee: item.assignee || '', expectAt: item.expectAt || '', creator: item.creator || '',
+      note: item.note || '', resultNote: '', failReason: '', rating: 0, ratingNote: '', complaint: '',
+      timeline: item.timeline || []
+    }))
+    state.value.events = (data.events || []).map((item) => ({
+      id: item.id, elderId: item.elderId, level: item.level, status: item.status, situation: item.situation || item.typeName,
+      assignee: '', resultNote: '', closeReason: '', safeReason: '', familyNotified: true, contactedElder: false,
+      retrospective: '', timeline: item.timeline || []
+    }))
+    state.value.selectedElderId = data.selectedElderId || ''
+    state.value.selfElderId = data.selfElderId || ''
+    state.value.staffOptions = data.staff || []
+    state.value.updatedAt = data.updatedAt || formatNow()
+    state.value.notices = state.value.followups.slice(0, 4).map((item) => ({
+      id: `F${item.id}`, audience: 'family', elderId: item.elderId, title: `${item.metric}随访`,
+      detail: item.timeline.at(-1)?.detail || item.status, time: item.timeline.at(-1)?.at || item.due,
+      read: false, tone: 'teal', icon: 'heart', relatedId: item.id
+    }))
+  }
+
+  async function hydrate() {
+    if (USE_MOCK) return
+    applyRemote(await careApi.workspace())
+  }
+
+  function remoteError(error) {
+    return { ok: false, message: error?.message || '请求失败' }
+  }
 
   const elders = computed(() => state.value.elders)
   const bindings = computed(() => state.value.bindings)
@@ -370,7 +444,17 @@ export const useCareLoopStore = defineStore('careLoop', () => {
     return state.value.events.find((item) => item.elderId === elderId && !['已结案', '误报'].includes(item.status)) || null
   }
 
-  function submitFollowup(id, form, actor = '王老师') {
+  async function submitFollowup(id, form, actor = '王老师') {
+    if (!USE_MOCK) {
+      try {
+        const data = await careApi.submitFollowup(id, {
+          note: form.note, refer: form.refer, retest: form.retest, retestAt: form.retestAt,
+          referralTo: form.refer === '是' ? '社区卫生服务中心' : ''
+        })
+        await hydrate()
+        return { ok: true, message: data.message }
+      } catch (error) { return remoteError(error) }
+    }
     const task = state.value.followups.find((item) => item.id === id)
     if (!task) return { ok: false, message: '没有找到这条随访' }
     if (['已完成', '已关闭'].includes(task.status)) return { ok: false, message: '该随访已关闭，请刷新列表' }
@@ -398,7 +482,17 @@ export const useCareLoopStore = defineStore('careLoop', () => {
     return { ok: true, message: `已记录 ${task.id}，当前状态：${task.status}` }
   }
 
-  function createOrder({ elderId, type, expectAt, note, creator }) {
+  async function createOrder({ elderId, type, expectAt, note, creator }) {
+    if (!USE_MOCK) {
+      try {
+        const data = await careApi.createOrder({
+          elderId, serviceType: type, priority: '常规', note, scheduledTime: sqlTime(expectAt),
+          requestKey: crypto.randomUUID().replace(/-/g, '')
+        })
+        await hydrate()
+        return { ok: true, message: data.message, id: data.id }
+      } catch (error) { return remoteError(error) }
+    }
     if (!type || !expectAt) return { ok: false, message: '请选择服务类型和期望时间' }
     const id = `SO${Date.now().toString().slice(-8)}`
     state.value.orders.unshift({
@@ -413,7 +507,29 @@ export const useCareLoopStore = defineStore('careLoop', () => {
     return { ok: true, message: `需求已提交，编号 ${id}，等待社区评估`, id }
   }
 
-  function reviewOrder(id, { decision, assignee, priority, reason, actor = '陈晓梅' }) {
+  async function reviewOrder(id, { decision, assignee, priority, reason, actor = '陈晓梅' }) {
+    if (!USE_MOCK) {
+      const staffId = (state.value.staffOptions || []).find((item) => item.name === assignee || item.id === assignee)?.id || assignee || ''
+      try {
+        if (decision === 'reject') {
+          const data = await careApi.orderAction(id, { action: 'CANCEL', note: reason || '社区驳回需求' })
+          await hydrate()
+          return { ok: true, message: data.message }
+        }
+        if (decision === 'approve') {
+          await careApi.orderAction(id, { action: 'APPROVE', note: reason || '社区评估通过' })
+          if (staffId) await careApi.orderAction(id, { action: 'DISPATCH', note: '按评估结果派单', staffId })
+          await hydrate()
+          return { ok: true, message: staffId ? '已评估并派单' : '已评估，等待派单' }
+        }
+        if (decision === 'assign') {
+          const data = await careApi.orderAction(id, { action: 'REASSIGN', note: reason || '社区改派', staffId })
+          await hydrate()
+          return { ok: true, message: data.message }
+        }
+        return { ok: false, message: '无法识别的操作' }
+      } catch (error) { return remoteError(error) }
+    }
     const order = state.value.orders.find((item) => item.id === id)
     if (!order) return { ok: false, message: '没有找到这张工单' }
     if (decision === 'reject') {
@@ -448,7 +564,16 @@ export const useCareLoopStore = defineStore('careLoop', () => {
     return { ok: true, message: `${order.id} 已更新为${order.status}` }
   }
 
-  function staffOrder(id, action, payload = {}, actor = '王老师') {
+  async function staffOrder(id, action, payload = {}, actor = '王老师') {
+    if (!USE_MOCK) {
+      const mapped = { accept: 'ACCEPT', reject: 'REJECT', start: 'START', complete: 'COMPLETE', fail: 'UNREACHABLE' }[action]
+      if (!mapped) return { ok: false, message: '当前后端没有这个工单动作' }
+      try {
+        const data = await careApi.orderAction(id, { action: mapped, note: payload.note || payload.reason || '工作人员处理工单', staffId: '' })
+        await hydrate()
+        return { ok: true, message: data.message }
+      } catch (error) { return remoteError(error) }
+    }
     const order = state.value.orders.find((item) => item.id === id)
     if (!order) return { ok: false, message: '没有找到这张工单' }
     if (action === 'accept') {
@@ -487,7 +612,15 @@ export const useCareLoopStore = defineStore('careLoop', () => {
     return { ok: true, message: `${order.id} 当前状态：${order.status}` }
   }
 
-  function confirmOrder(id, { by, ok: passed, reason }) {
+  async function confirmOrder(id, { by, ok: passed, reason }) {
+    if (!USE_MOCK) {
+      if (!passed) return { ok: false, message: '服务确认后工单即为已完成。若未完成，请联系社区改派，不要在本地改状态。' }
+      try {
+        const data = await careApi.orderAction(id, { action: 'CONFIRM', note: reason || `${by}确认服务完成` })
+        await hydrate()
+        return { ok: true, message: data.message }
+      } catch (error) { return remoteError(error) }
+    }
     const order = state.value.orders.find((item) => item.id === id)
     if (!order) return { ok: false, message: '没有找到这张工单' }
     if (order.status !== '待确认') return { ok: false, message: '服务结果尚未提交，暂时不能确认' }
@@ -505,7 +638,10 @@ export const useCareLoopStore = defineStore('careLoop', () => {
     return { ok: true, message: passed ? '已确认完成，可以继续评价' : '已记录未完成' }
   }
 
-  function feedbackOrder(id, { by, kind, note, score }) {
+  async function feedbackOrder(id, { by, kind, note, score }) {
+    if (!USE_MOCK) {
+      return { ok: false, message: '评价已记录在确认说明里。独立评分表尚未接到五端页面。' }
+    }
     const order = state.value.orders.find((item) => item.id === id)
     if (!order) return { ok: false, message: '没有找到这张工单' }
     if (!note?.trim()) return { ok: false, message: '请填写反馈内容' }
@@ -525,7 +661,14 @@ export const useCareLoopStore = defineStore('careLoop', () => {
     return { ok: true, message: kind === '投诉' ? '投诉已提交，社区会处理' : '感谢你的评价' }
   }
 
-  function createEmergency({ elderId, situation, actor }) {
+  async function createEmergency({ elderId, situation, actor }) {
+    if (!USE_MOCK) {
+      try {
+        const data = await careApi.createEvent({ elderId, situation })
+        await hydrate()
+        return { ok: true, message: data.message, id: data.id }
+      } catch (error) { return remoteError(error) }
+    }
     if (!situation) return { ok: false, message: '请选择当前情况' }
     const exists = openEvent(elderId)
     if (exists) return { ok: false, message: `已有未结案求助 ${exists.id}` }
@@ -547,7 +690,17 @@ export const useCareLoopStore = defineStore('careLoop', () => {
     return { ok: true, message: `求助已提交，编号 ${id}`, id }
   }
 
-  function actEvent(id, action, payload = {}, actor = '王老师') {
+  async function actEvent(id, action, payload = {}, actor = '王老师') {
+    if (!USE_MOCK) {
+      const mapped = { accept: 'ACCEPT', dispatch: 'DISPATCH', arrive: 'ARRIVE', handle: 'CLOSE', close: 'CLOSE', false: 'FALSE_ALARM', safe: 'FALSE_ALARM' }[action]
+      if (!mapped) return { ok: false, message: '这个事件动作还没有对应的后端接口' }
+      try {
+        const staffId = (state.value.staffOptions || []).find((item) => item.name === payload.assignee || item.id === payload.assignee)?.id || payload.assignee || ''
+        const data = await careApi.eventAction(id, { action: mapped, note: payload.note || payload.reason || '事件处置', staffId })
+        await hydrate()
+        return { ok: true, message: data.message }
+      } catch (error) { return remoteError(error) }
+    }
     const event = state.value.events.find((item) => item.id === id)
     if (!event) return { ok: false, message: '没有找到这个事件' }
     if (['已结案', '误报'].includes(event.status) && action !== 'review') {
@@ -615,7 +768,14 @@ export const useCareLoopStore = defineStore('careLoop', () => {
     return { ok: true, message: `${event.id} 当前状态：${event.status}` }
   }
 
-  function requestBinding({ elderCode, relation, scopes, familyName = FAMILY_NAME }) {
+  async function requestBinding({ elderCode, relation, scopes, familyName = FAMILY_NAME }) {
+    if (!USE_MOCK) {
+      try {
+        const data = await careApi.requestBinding({ elderId: elderCode, relation, scopes })
+        await hydrate()
+        return { ok: true, message: data.message, id: data.id }
+      } catch (error) { return remoteError(error) }
+    }
     const elder = state.value.elders.find((item) => item.id === elderCode || item.name === elderCode)
     if (!elder) return { ok: false, message: '没有找到这个老人编号，请核对后重试' }
     const exists = state.value.bindings.find((item) => item.elderId === elder.id && item.familyName === familyName && ['待审核', '已生效'].includes(item.status))
@@ -632,7 +792,14 @@ export const useCareLoopStore = defineStore('careLoop', () => {
     return { ok: true, message: `绑定申请已提交，编号 ${id}` }
   }
 
-  function reviewBinding(id, { pass, reason, expires, actor = '陈晓梅' }) {
+  async function reviewBinding(id, { pass, reason, expires, actor = '陈晓梅' }) {
+    if (!USE_MOCK) {
+      try {
+        const data = await careApi.reviewBinding(id, { pass: pass ? 'true' : 'false', reason: reason || '', expires: expires || '' })
+        await hydrate()
+        return { ok: true, message: data.message }
+      } catch (error) { return remoteError(error) }
+    }
     const binding = state.value.bindings.find((item) => item.id === id)
     if (!binding) return { ok: false, message: '没有找到这条绑定申请' }
     if (binding.status !== '待审核') return { ok: false, message: '这条申请已经处理过' }
@@ -659,7 +826,14 @@ export const useCareLoopStore = defineStore('careLoop', () => {
     return { ok: true, message: pass ? '绑定已生效' : '已驳回该申请' }
   }
 
-  function revokeBinding(id, reason, actor = '陈晓梅') {
+  async function revokeBinding(id, reason, actor = '陈晓梅') {
+    if (!USE_MOCK) {
+      try {
+        const data = await careApi.revokeBinding(id, reason)
+        await hydrate()
+        return { ok: true, message: data.message }
+      } catch (error) { return remoteError(error) }
+    }
     const binding = state.value.bindings.find((item) => item.id === id)
     if (!binding || binding.status !== '已生效') return { ok: false, message: '只能撤销已生效的绑定' }
     if (!reason?.trim()) return { ok: false, message: '请填写撤销原因' }
@@ -812,6 +986,7 @@ export const useCareLoopStore = defineStore('careLoop', () => {
     filters,
     selectedElderId,
     selectedElder,
+    selfElderId: computed(() => state.value.selfElderId || state.value.selectedElderId || ''),
     activeBindings,
     staffTasks,
     elderById,
@@ -844,6 +1019,7 @@ export const useCareLoopStore = defineStore('careLoop', () => {
     toggleOrg,
     recordExport,
     setFilters,
-    pushAudit
+    pushAudit,
+    hydrate
   }
 })

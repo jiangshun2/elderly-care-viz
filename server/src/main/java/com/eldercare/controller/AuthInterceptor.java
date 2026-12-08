@@ -43,13 +43,13 @@ public class AuthInterceptor implements HandlerInterceptor {
     /** 社区管理员可见的全部模块 */
     private static final Set<String> ADMIN_MODULES = Set.of(
             "overview", "health", "service", "emergency", "staff", "elder",
-            "todo", "export", "import", "audit", "admin", "portal", "my", "institution", "auth"
+            "todo", "export", "import", "audit", "admin", "portal", "my", "institution", "auth", "care"
     );
 
     /** 个人账号的固定模块（门户、个人中心、待办） */
     /** 个人账号固定模块：门户、个人中心、机构资料、待办，以及导出申请（直出仍需社区管理员） */
     /** import 仅用于让个人账号拿到空的导入能力列表；写接口由 ImportService 再校验社区管理员 */
-    private static final Set<String> PERSONAL_BASE_MODULES = Set.of("portal", "my", "institution", "todo", "export", "import", "auth");
+    private static final Set<String> PERSONAL_BASE_MODULES = Set.of("portal", "my", "institution", "todo", "export", "import", "auth", "care");
 
     private final AuthService authService;
     private final AccountService accountService;
@@ -87,6 +87,7 @@ public class AuthInterceptor implements HandlerInterceptor {
         }
         if (!"auth".equals(module) && !"portal".equals(module) && !"my".equals(module)
                 && !"institution".equals(module) && !"export".equals(module) && !"import".equals(module)
+                && !"care".equals(module)
                 && !principal.hasOrganizationScope()) {
             String communityId = request.getParameter("community");
             if (communityId == null || !principal.communityIds().contains(communityId)) {
@@ -102,6 +103,11 @@ public class AuthInterceptor implements HandlerInterceptor {
         Set<String> modules = new HashSet<>();
         if ("community_admin".equals(principal.roleKey())) {
             modules.addAll(ADMIN_MODULES);
+            return modules;
+        }
+        // 老人和子女没有社区工作台模块，但必须能进照护闭环。数据范围在服务里按档案和绑定裁剪。
+        if ("elder".equals(principal.roleKey()) || "family".equals(principal.roleKey())) {
+            modules.addAll(PERSONAL_BASE_MODULES);
             return modules;
         }
         // 个人账号（含已获得机构身份的个人账号）

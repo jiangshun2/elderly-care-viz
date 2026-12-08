@@ -278,12 +278,12 @@ function openNotice(notice) {
   showToast(notice.detail)
 }
 
-function submitService() {
+async function submitService() {
   if (!serviceForm.expectAt) {
     showToast('请选择期望时间')
     return
   }
-  const result = care.createOrder({
+  const result = await care.createOrder({
     elderId: care.selectedElderId,
     type: serviceForm.type,
     expectAt: serviceForm.expectAt,
@@ -299,21 +299,21 @@ function submitService() {
   showToast(result.message)
 }
 
-function confirmService() {
+async function confirmService() {
   if (!activeOrder.value) {
     showToast('还没有可确认的服务')
     return
   }
-  const result = care.confirmOrder(activeOrder.value.id, { by: care.FAMILY_NAME, ok: true, reason: '' })
-  showToast(result.message)
+  const result = await care.confirmOrder(activeOrder.value.id, { by: care.FAMILY_NAME, ok: true, reason: '' })
+  showToast(result?.message || '确认失败')
 }
 
-function submitFeedback() {
+async function submitFeedback() {
   if (!activeOrder.value) {
     showToast('还没有可反馈的服务')
     return
   }
-  const result = care.feedbackOrder(activeOrder.value.id, {
+  const result = await care.feedbackOrder(activeOrder.value.id, {
     by: care.FAMILY_NAME,
     kind: feedbackForm.type === '投诉建议' ? '投诉' : '评价',
     note: feedbackForm.note,

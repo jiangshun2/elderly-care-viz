@@ -19,15 +19,17 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class ServiceOrderWorkflowService {
-    /** 可登记需求与派单的岗位：社区管理员，或被授予「服务需求分析」模块的个人账号 */
+    /** 可派单、改派的岗位。老人和子女只能登记与确认，不能审核自己的需求。 */
     private static final Set<String> MANAGERS = Set.of("community_admin", "personal");
+    /** 老人、子女也要能提交服务需求，否则闭环只存在于浏览器。 */
+    private static final Set<String> REQUESTERS = Set.of("community_admin", "personal", "elder", "family");
     /** 需求审核仍集中在社区管理员，避免自建自审 */
     private static final Set<String> APPROVERS = Set.of("community_admin");
     private final ServiceOrderWorkflowMapper mapper;
 
     @Transactional
     public String create(String community, AuthPrincipal actor, ServiceOrderCreateRequest input) {
-        if (!MANAGERS.contains(actor.roleKey())) throw new BizException(403,"当前岗位无权登记服务需求");
+        if (!REQUESTERS.contains(actor.roleKey())) throw new BizException(403,"当前岗位无权登记服务需求");
         if(input==null) throw new BizException("请填写服务需求");
         String elderId=clean(input.getElderId()), serviceType=clean(input.getServiceType()), priority=clean(input.getPriority());
         String note=clean(input.getNote()), requestKey=clean(input.getRequestKey()), scheduled=clean(input.getScheduledTime());
@@ -116,7 +118,12 @@ public class ServiceOrderWorkflowService {
             case "ACCEPT" -> { requireOwner(actor, assigned); to="已接单"; changed="待接单".equals(from)?mapper.accept(id,staffId):0; }
             case "START" -> { requireOwner(actor, assigned); to="服务中"; changed="已接单".equals(from)?mapper.start(id,staffId):0; }
             case "COMPLETE" -> { requireOwner(actor, assigned); to="待确认"; changed="服务中".equals(from)?mapper.complete(id,staffId):0; }
-            case "CONFIRM" -> { requireManager(actor); to="已完成"; changed="待确认".equals(from)?mapper.confirm(id):0; }
+            case "CONFIRM" -> {
+                // 社区可以代确认；老人和已授权子女确认的是自己的服务，不能确认别人的工单。
+                if (!canConfirm(actor, order)) throw new BizException(403, "只有老人、授权子女或社区管理员可以确认服务结果");
+                to="已完成";
+                changed="待确认".equals(from)?mapper.confirm(id):0;
+            }
             case "CANCEL" -> { requireManager(actor); to="已取消"; if(!Set.of("待审核","待派单","待接单","已接单","待回访").contains(from)) throw conflict(); changed=mapper.cancel(id); }
             default -> throw new BizException("不支持的工单操作");
         }
@@ -139,7 +146,14 @@ if(!MANAGERS.contains(actor.roleKey()) && !(actor.staffId()!=null && actor.staff
         return mapper.history(id);
     }
     private void requireEligibleStaff(String staffId,String community) { if(mapper.lockEligibleStaff(staffId,community)==null) throw new BizException("只能派给本社区当前在岗的服务人员"); }
-    private static void requireManager(AuthPrincipal actor) { if(!MANAGERS.contains(actor.roleKey())) throw new BizException(403,"当前岗位无权调度或确认工单"); }
+    private static void requireManager(AuthPrincipal actor) { if(!MANAGERS.contains(actor.roleKey())) throw new BizException(403,"当前岗位无权调度工单"); }
+    private boolean canConfirm(AuthPrincipal actor, Map<String,Object> order) {
+        if ("community_admin".equals(actor.roleKey())) return true;
+        String elderId = String.valueOf(order.get("elderId"));
+        if ("elder".equals(actor.roleKey())) return elderId.equals(mapper.selectUserElderId(actor.userId()));
+        if ("family".equals(actor.roleKey())) return mapper.activeFamilyBinding(actor.userId(), elderId) != null;
+        return false;
+    }
     private static void requireOwner(AuthPrincipal actor,String assigned) { if(MANAGERS.contains(actor.roleKey())) return; if(actor.staffId()==null || !actor.staffId().equals(assigned)) throw new BizException(403,"仅当前承接该工单的个人账号可执行此操作"); }
     private static BizException conflict() { return new BizException(409,"工单状态已变化或当前状态不允许此操作，请刷新后重试"); }
     private static String clean(String value) { return value==null?"":value.trim(); }

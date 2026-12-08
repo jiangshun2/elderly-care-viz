@@ -45,17 +45,17 @@
         <StatusTimeline :items="current.timeline" />
         <div class="actions">
           <template v-if="role === 'staff' || role === 'community'">
-            <button v-if="current.status === '待受理'" type="button" @click="run('accept')">受理</button>
+            <button v-if="current.status === '待受理' || current.status === '待响应'" type="button" @click="run('accept')">受理</button>
             <label v-if="current.status === '已受理'">处置人员
               <select v-model="assignee"><option>王老师</option><option>李师傅</option><option>陈老师</option></select>
             </label>
             <button v-if="current.status === '已受理'" type="button" @click="run('dispatch', { assignee })">派遣</button>
-            <button v-if="current.status === '已派遣'" type="button" @click="run('arrive')">记录到场</button>
+            <button v-if="current.status === '已派遣' || current.status === '已派单'" type="button" @click="run('arrive')">记录到场</button>
             <label v-if="current.status === '已到场' || current.status === '处置中'">处置结果
               <textarea v-model="note" rows="3"></textarea>
             </label>
             <button v-if="current.status === '已到场'" type="button" @click="run('handle', { note })">提交处置</button>
-            <button v-if="current.status === '待结案'" type="button" @click="closeOpen = true">结案</button>
+            <button v-if="current.status === '待结案' || current.status === '处置中'" type="button" @click="closeOpen = true">结案</button>
             <button v-if="role === 'community'" type="button" @click="run('notify')">通知家属</button>
             <label v-if="role === 'community'">调整等级
               <select v-model="level"><option>一般</option><option>关注</option><option>紧急</option></select>
@@ -126,25 +126,25 @@ function refresh() {
   if (!current.value) return
   current.value = care.events.find((item) => item.id === current.value.id) || null
 }
-function run(action, payload = {}) {
+async function run(action, payload = {}) {
   if (!current.value || busy.value) return
   busy.value = true
   const actor = props.role === 'elder' ? '张阿姨' : props.role === 'community' ? '陈晓梅' : '王老师'
-  const result = care.actEvent(current.value.id, action, payload, actor)
+  const result = await care.actEvent(current.value.id, action, payload, actor)
   busy.value = false
-  if (!result.ok) {
-    formError.value = result.message
+  if (!result?.ok) {
+    formError.value = result?.message || '操作失败'
     return
   }
   formError.value = ''
   note.value = ''
   refresh()
 }
-function submitSos() {
+async function submitSos() {
   busy.value = true
-  const result = care.createEmergency({ elderId: props.elderId || care.SELF_ELDER_ID, situation: situation.value, actor: '张阿姨' })
+  const result = await care.createEmergency({ elderId: props.elderId || care.selfElderId || care.SELF_ELDER_ID, situation: situation.value, actor: '张阿姨' })
   busy.value = false
-  if (!result.ok) {
+  if (!result?.ok) {
     formError.value = result.message
     return
   }

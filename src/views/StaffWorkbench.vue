@@ -82,9 +82,9 @@ function processTask(task) {
   const path = { followup: '/staff-workbench/followups', order: '/staff-workbench/orders', event: '/staff-workbench/events' }[task.type] || '/staff-workbench/tasks'
   router.push({ path, query: { id: task.id } })
 }
-function acceptOrder(item) {
-  const result = care.staffOrder(item.id, 'accept', {}, '王老师')
-  showToast(result.message)
+async function acceptOrder(item) {
+  const result = await care.staffOrder(item.id, 'accept', {}, '王老师')
+  showToast(result?.message || '接单失败')
 }
 function handleEvent() { router.push('/staff-workbench/events') }
 function logout() { clearAuth(); router.replace('/demo') }

@@ -11,6 +11,7 @@ SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
 
 DROP TABLE IF EXISTS sys_dict;
+DROP TABLE IF EXISTS family_elder_relation;
 DROP TABLE IF EXISTS sys_auth_session;
 DROP TABLE IF EXISTS sys_email_verification;
 DROP TABLE IF EXISTS sys_user;
@@ -54,6 +55,7 @@ CREATE TABLE sys_user (
   staff_id        VARCHAR(16)  DEFAULT NULL,
   institution_id  VARCHAR(24)  DEFAULT NULL COMMENT '审核通过后绑定的养老机构',
   community_scope VARCHAR(512) NOT NULL DEFAULT '*',
+  elder_id        VARCHAR(16)           DEFAULT NULL COMMENT '老人账号对应的档案；子女账号为空',
   enabled         TINYINT      NOT NULL DEFAULT 1,
   create_time     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   update_time     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -142,6 +144,26 @@ CREATE TABLE elder (
   KEY idx_elder_age (age),
   KEY idx_elder_abnormal (abnormal_flag)
 ) ENGINE = InnoDB COMMENT '老人健康档案';
+
+-- 家属绑定单独成表：授权范围和有效期要能撤销，不能只写在账号的社区范围上。
+CREATE TABLE family_elder_relation (
+  id              VARCHAR(36)  NOT NULL,
+  family_user_id  VARCHAR(36)  NOT NULL COMMENT '子女账号',
+  elder_id        VARCHAR(16)  NOT NULL COMMENT '老人档案',
+  relation_type   VARCHAR(20)  NOT NULL COMMENT '女儿/儿子/配偶等',
+  scopes          VARCHAR(200) NOT NULL COMMENT '逗号分隔：健康摘要、告警通知、服务协同、住址、电话、原始体征',
+  status          VARCHAR(20)  NOT NULL COMMENT '待审核/已生效/已驳回/已取消',
+  reviewer_id     VARCHAR(36)           DEFAULT NULL,
+  reviewed_at     DATETIME              DEFAULT NULL,
+  expires_at      DATE                  DEFAULT NULL,
+  revoke_reason   VARCHAR(200)          DEFAULT NULL,
+  created_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_family_user (family_user_id, status),
+  KEY idx_family_elder (elder_id, status),
+  CONSTRAINT fk_family_user FOREIGN KEY (family_user_id) REFERENCES sys_user (id),
+  CONSTRAINT fk_family_elder FOREIGN KEY (elder_id) REFERENCES elder (id)
+) ENGINE = InnoDB COMMENT '子女与老人的绑定及字段授权';
 
 -- ------------------------------------------------------------
 -- 3. 老人慢病标签（1:N）
