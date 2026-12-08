@@ -55,6 +55,10 @@ public class AuthController {
         private String code;
         private String password;
         private String confirmPassword;
+        /** 只能是 elder 或 family。不接受工作人员和管理员，避免自助注册抬高权限。 */
+        private String accountType;
+        /** 老人注册时可选的档案编号。不填则登录后再绑定。 */
+        private String elderId;
     }
 
     @Operation(summary = "账号登录")
@@ -100,7 +104,8 @@ public class AuthController {
     public R<Map<String, Object>> register(@RequestBody RegisterRequest body, HttpServletRequest request) {
         try {
             Map<String, Object> data = registrationService.register(
-                    body.getEmail(), body.getCode(), body.getPassword(), body.getConfirmPassword());
+                    body.getEmail(), body.getCode(), body.getPassword(), body.getConfirmPassword(),
+                    body.getAccountType(), body.getElderId());
             auditService.recordAnonymous(String.valueOf(data.get("username")), "REGISTER", "auth", "邮箱注册成功", request);
             return R.ok(data);
         } catch (BizException e) {

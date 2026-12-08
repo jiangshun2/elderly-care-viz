@@ -7,6 +7,11 @@
       </router-link>
 
       <nav class="family-nav" aria-label="子女端导航">
+        <router-link to="/family" :class="{ 'is-active': section === 'home' }">照护</router-link>
+        <router-link to="/family/elders" :class="{ 'is-active': section === 'elders' }">我的老人</router-link>
+        <router-link to="/family/health" :class="{ 'is-active': section === 'health' }">健康摘要</router-link>
+        <router-link to="/family/services" :class="{ 'is-active': section === 'services' }">服务</router-link>
+        <router-link to="/family/notifications" :class="{ 'is-active': section === 'notifications' }">通知</router-link>
         <router-link to="/family/courses">课程</router-link>
         <router-link to="/family/products">商品</router-link>
         <router-link to="/family/profile">个人中心</router-link>
@@ -24,7 +29,7 @@
     <main class="family-main">
       <div class="family-breadcrumb"><router-link to="/demo">产品体验</router-link><span>/</span><strong>子女端</strong></div>
 
-      <section class="family-welcome">
+      <section v-show="section === 'home' || section === 'elders'" class="family-welcome">
         <div class="welcome-copy">
           <p class="family-eyebrow">MY FAMILY · XIHU COMMUNITY</p>
           <h1>照顾她，<em>也让自己安心</em></h1>
@@ -38,30 +43,32 @@
         <div class="elder-card">
         <div class="elder-card__head">
             <span class="elder-card__label">当前老人</span>
-            <button class="switch-button" type="button" @click="showToast('绑定管理：当前已绑定 1 位老人，授权有效')">管理绑定</button>
+            <router-link class="switch-button" to="/family/elders">管理绑定</router-link>
           </div>
+          <ElderSwitcher :elders="boundElders" :model-value="care.selectedElderId" @update:model-value="onSwitchElder" />
           <div class="elder-card__profile">
-            <span class="elder-avatar">张</span>
-            <span><strong>张阿姨</strong><small>母女关系 · 西湖社区</small></span>
+            <span class="elder-avatar">{{ care.selectedElder?.name?.slice(0, 1) || '老' }}</span>
+            <span><strong>{{ care.selectedElder?.name || '未绑定' }}</strong><small>{{ care.bindingOf(care.selectedElderId)?.relation || '家属' }} · {{ care.selectedElder?.community }}</small></span>
           </div>
-          <div class="elder-card__status"><i></i><span>今日状态稳定</span><small>最近更新 10 分钟前</small></div>
-          <div class="elder-card__scope"><AppIcon name="shield" :size="13" /> 可查看健康摘要与服务协同信息</div>
+          <div class="elder-card__status"><i></i><span>{{ care.selectedElder?.risk || '未知' }}</span><small>模拟数据 · {{ care.updatedAt }}</small></div>
+          <div class="elder-card__scope"><AppIcon name="shield" :size="13" /> {{ (care.bindingOf(care.selectedElderId)?.scopes || []).join('、') || '尚未授权' }}</div>
         </div>
       </section>
 
-      <section class="family-kpis" aria-label="老人照护摘要">
+      <section v-show="section === 'home'" class="family-kpis" aria-label="老人照护摘要">
         <article v-for="item in kpis" :key="item.label" class="family-kpi" :class="`family-kpi--${item.tone}`">
           <span class="family-kpi__icon"><AppIcon :name="item.icon" :size="18" /></span>
           <span class="family-kpi__body"><small>{{ item.label }}</small><strong>{{ item.value }}</strong><em>{{ item.note }}</em></span>
         </article>
       </section>
 
-      <div class="family-content">
+      <BindingPanel v-if="section === 'elders'" role="family" />
+      <div v-show="section !== 'elders'" class="family-content" :class="{ 'is-single': section !== 'home' }">
         <div class="family-content__main">
-          <section id="health" class="family-panel health-panel" aria-labelledby="health-title">
+          <section v-show="section === 'home' || section === 'health'" id="health" class="family-panel health-panel" aria-labelledby="health-title">
             <div class="family-panel__head">
               <div><span class="panel-kicker">MODULE 02 · 03</span><h2 id="health-title">健康档案与随访</h2></div>
-              <span class="status-tag status-tag--green"><i></i> 当前稳定</span>
+              <span class="status-tag" :class="care.selectedElder?.risk === '正常' ? 'status-tag--green' : 'status-tag--amber'"><i></i> {{ care.selectedElder?.risk || '未知' }}</span>
             </div>
             <div class="health-grid">
               <div v-for="vital in vitals" :key="vital.label" class="vital-card">
@@ -70,6 +77,7 @@
                 <span class="vital-card__status" :class="vital.statusTone"><i></i>{{ vital.status }}</span>
               </div>
             </div>
+            <p class="field-note">原始体征：{{ rawText }}。上面是授权范围内的摘要，不是完整测量明细。</p>
             <div class="health-alert">
               <span class="health-alert__icon"><AppIcon name="alert" :size="18" /></span>
               <span class="health-alert__copy"><strong>最近一次异常已进入随访</strong><small>收缩压 156 mmHg · 工作人员将在今天联系张阿姨</small></span>
@@ -83,14 +91,14 @@
             </div>
           </section>
 
-          <section id="service" class="family-panel service-panel" aria-labelledby="service-title">
+          <section v-show="section === 'home' || section === 'services'" id="service" class="family-panel service-panel" aria-labelledby="service-title">
             <div class="family-panel__head">
               <div><span class="panel-kicker">MODULE 04</span><h2 id="service-title">服务进度</h2></div>
-              <span class="order-code">工单 SO20261208</span>
+              <span class="order-code">{{ activeOrder?.id || '暂无工单' }}</span>
             </div>
             <div class="service-summary">
-              <div><span class="service-summary__label">上门护理</span><strong>{{ serviceSubmitted ? '需求已提交' : '护理服务进行中' }}</strong><small>今日 14:00 · 西湖社区</small></div>
-              <span class="service-summary__badge" :class="{ 'is-done': serviceSubmitted }">{{ serviceSubmitted ? '待社区确认' : '服务中' }}</span>
+              <div><span class="service-summary__label">{{ activeOrder?.type || '暂无服务' }}</span><strong>{{ activeOrder?.status || '可以提交新需求' }}</strong><small>{{ activeOrder?.expectAt || '等待安排' }} · 西湖社区</small></div>
+              <span class="service-summary__badge">{{ activeOrder?.status || '空' }}</span>
             </div>
             <div class="service-steps">
               <div v-for="(step, index) in serviceSteps" :key="step.label" class="service-step" :class="{ 'is-done': step.done, 'is-current': step.current }">
@@ -99,30 +107,30 @@
               </div>
             </div>
             <div class="service-panel__actions">
-              <button class="family-button family-button--primary" type="button" @click="serviceFormOpen = true">{{ serviceSubmitted ? '补充服务说明' : '申请新的服务' }}</button>
-              <button class="text-button" type="button" @click="showToast('服务详情将在正式账号中打开')">查看服务记录 <span>↗</span></button>
+              <button class="family-button family-button--primary" type="button" @click="serviceFormOpen = true">申请新的服务</button>
+              <button class="text-button" type="button" @click="showToast(activeOrder ? activeOrder.id + ' · ' + activeOrder.status : '还没有服务记录')">查看服务记录 <span>↗</span></button>
             </div>
             <div class="service-panel__feedback">
               <span>服务完成后，由家属确认结果并留下反馈</span>
               <div>
-                <button class="text-button" type="button" @click="confirmService">{{ serviceConfirmed ? '已确认服务完成' : '确认服务完成' }}</button>
+                <button class="text-button" type="button" @click="confirmService">{{ activeOrder?.status === '待评价' || activeOrder?.status === '已完成' ? '已确认' : '确认服务完成' }}</button>
                 <button class="text-button" type="button" @click="feedbackOpen = true">评价或投诉 <span>↗</span></button>
               </div>
             </div>
           </section>
         </div>
 
-        <aside class="family-content__aside">
+        <aside v-show="section === 'home' || section === 'notifications' || section === 'health'" class="family-content__aside">
           <section id="notice" class="family-panel notice-panel" aria-labelledby="notice-title">
-            <div class="family-panel__head"><div><span class="panel-kicker">MY NOTICES</span><h2 id="notice-title">通知消息</h2></div><span class="notice-count">2</span></div>
+            <div class="family-panel__head"><div><span class="panel-kicker">MY NOTICES</span><h2 id="notice-title">通知消息</h2></div><span class="notice-count">{{ notices.length }}</span></div>
             <div class="notice-list">
-              <button v-for="notice in notices" :key="notice.title" class="notice-row" type="button" @click="showToast(notice.detail)">
+              <button v-for="notice in notices" :key="notice.id" class="notice-row" type="button" @click="openNotice(notice)">
                 <span class="notice-row__icon" :class="`notice-row__icon--${notice.tone}`"><AppIcon :name="notice.icon" :size="15" /></span>
                 <span><strong>{{ notice.title }}</strong><small>{{ notice.detail }}</small></span>
                 <em>{{ notice.time }}</em>
               </button>
             </div>
-            <button class="panel-link" type="button" @click="showToast('演示模式已展示全部通知')">查看全部通知 <span>↗</span></button>
+            <router-link class="panel-link" to="/family/notifications">查看全部通知 <span>↗</span></router-link>
           </section>
 
           <section class="family-panel next-panel" aria-labelledby="next-title">
@@ -135,7 +143,7 @@
         </aside>
       </div>
 
-      <section class="portal-strip" aria-labelledby="portal-title">
+      <section v-show="section === 'home'" class="portal-strip" aria-labelledby="portal-title">
         <div class="portal-strip__head"><div><span class="family-eyebrow">FAMILY SERVICE</span><h2 id="portal-title">课程与商品</h2><p>为老人选择合适的课程和适老商品，详细记录统一在对应业务页面中管理。</p></div><router-link to="/family/profile">查看我的记录 <span>↗</span></router-link></div>
         <div class="portal-cards">
           <router-link v-for="service in portalServices" :id="service.anchor" :key="service.title" :to="service.to" class="portal-card">
@@ -154,6 +162,7 @@
         <h2 id="service-modal-title">申请社区上门服务</h2>
         <p>填写需求后，社区工作人员会先进行评估，再为张阿姨安排合适的服务人员。</p>
         <label>服务类型<select v-model="serviceForm.type"><option>上门护理</option><option>助餐助浴</option><option>健康体检</option></select></label>
+        <label>期望时间<input v-model="serviceForm.expectAt" type="datetime-local" /></label>
         <label>需求说明<textarea v-model="serviceForm.note" rows="3" placeholder="例如需要协助测量血压并提醒服药"></textarea></label>
         <div class="service-modal__actions"><button class="family-button family-button--soft" type="button" @click="serviceFormOpen = false">稍后再填</button><button class="family-button family-button--primary" type="button" @click="submitService">提交服务需求</button></div>
       </div>
@@ -177,77 +186,146 @@
 
 <script setup>
 import { computed, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
+import BindingPanel from '@/components/care/BindingPanel.vue'
+import ElderSwitcher from '@/components/care/ElderSwitcher.vue'
+import { useCareLoopStore } from '@/stores/careLoop'
 import { clearAuth } from '@/utils/authStorage'
 
 const router = useRouter()
+const route = useRoute()
+const care = useCareLoopStore()
+// 子路由复用本页，用 section 决定只展开哪一块，避免子女端把全部流程堆在首页。
+const section = computed(() => route.meta.section || 'home')
 const showFollowup = ref(false)
 const serviceFormOpen = ref(false)
-const serviceSubmitted = ref(false)
-const serviceConfirmed = ref(false)
 const feedbackOpen = ref(false)
 const toast = ref('')
-const serviceForm = reactive({ type: '上门护理', note: '' })
+const serviceForm = reactive({ type: '上门护理', expectAt: '', note: '' })
 const feedbackForm = reactive({ type: '服务评价', note: '' })
 
-const kpis = [
-  { label: '健康风险', value: '中风险', note: '较上周稳定', icon: 'heart', tone: 'teal' },
-  { label: '最近血压', value: '138 / 82', note: 'mmHg · 2 小时前', icon: 'chart', tone: 'blue' },
-  { label: '待办事项', value: '2 项', note: '需要你的关注', icon: 'bell', tone: 'amber' },
-  { label: '本月服务', value: '6 次', note: '满意度 4.8 分', icon: 'check', tone: 'purple' }
-]
+const boundElders = computed(() => care.activeBindings.map((item) => {
+  const elder = care.elderById(item.elderId)
+  return elder ? { ...elder, relation: item.relation } : null
+}).filter(Boolean))
+const activeOrder = computed(() => care.primaryOrder(care.selectedElderId))
+const activeFollowup = computed(() => care.primaryFollowup(care.selectedElderId))
+const rawText = computed(() => care.fieldText(care.selectedElderId, 'raw', 'family'))
+const notices = computed(() => care.noticesFor('family', care.selectedElderId))
 
-const vitals = [
-  { label: '收缩压', value: '138', unit: 'mmHg', time: '09:20', status: '正常范围', statusTone: 'is-green' },
-  { label: '空腹血糖', value: '6.3', unit: 'mmol/L', time: '昨日', status: '正常范围', statusTone: 'is-green' },
-  { label: '心率', value: '73', unit: 'bpm', time: '09:20', status: '正常范围', statusTone: 'is-green' },
-  { label: '血氧', value: '96', unit: '%', time: '09:20', status: '需要关注', statusTone: 'is-amber' }
-]
+const kpis = computed(() => {
+  const elder = care.selectedElder
+  const bp = care.vitalsOf(care.selectedElderId).find((item) => item.label === '血压')
+  return [
+    { label: '健康风险', value: elder?.risk || '未知', note: '授权范围内的摘要', icon: 'heart', tone: 'teal' },
+    { label: '最近血压', value: bp?.value || '--', note: bp?.time || '暂无', icon: 'chart', tone: 'blue' },
+    { label: '待办事项', value: `${notices.value.filter((item) => !item.read).length} 项`, note: '需要你的关注', icon: 'bell', tone: 'amber' },
+    { label: '当前服务', value: activeOrder.value?.status || '无', note: activeOrder.value?.type || '尚未申请', icon: 'check', tone: 'purple' }
+  ]
+})
 
-const followupSteps = [
-  { title: '发现指标异常', detail: '昨天 16:40 · 收缩压 156 mmHg', done: true },
-  { title: '已通知家属', detail: '昨天 16:45 · 林女士已查看', done: true },
-  { title: '等待工作人员联系', detail: '预计今天完成电话核实', current: true },
-  { title: '安排复测', detail: '根据联系结果确定时间' }
-]
+const vitals = computed(() => care.vitalsOf(care.selectedElderId).map((item) => ({
+  ...item,
+  statusTone: item.status === '正常' ? 'is-green' : 'is-amber'
+})))
 
-const notices = [
-  { title: '健康异常已跟进', detail: '王老师将在今天联系张阿姨', time: '10 分钟前', icon: 'heart', tone: 'teal' },
-  { title: '社区服务提醒', detail: '上门护理将在 14:00 开始', time: '1 小时前', icon: 'clock', tone: 'amber' }
-]
+const followupSteps = computed(() => {
+  const task = activeFollowup.value
+  if (!task) return []
+  return task.timeline.map((item, index) => ({
+    title: item.title,
+    detail: `${item.at} · ${item.detail}`,
+    done: index < task.timeline.length - 1 || ['已完成', '已关闭'].includes(task.status),
+    current: index === task.timeline.length - 1 && !['已完成', '已关闭'].includes(task.status)
+  }))
+})
 
 const portalServices = [
   { title: '老年大学', detail: '浏览课程、报名与报名记录', icon: 'service', tone: 'teal', to: '/family/courses', anchor: 'courses' },
   { title: '养老商品', detail: '浏览商品、购买与购买记录', icon: 'health', tone: 'amber', to: '/family/products', anchor: 'products' }
 ]
 
-const serviceSteps = computed(() => [
-  { label: '需求提交', detail: '12/07 17:20', done: true },
-  { label: '社区评估', detail: '12/07 18:05', done: true },
-  { label: serviceSubmitted.value ? '等待派单' : '服务进行中', detail: serviceSubmitted.value ? '社区将尽快联系' : '护理员 王老师', current: true },
-  { label: '服务确认', detail: '待完成' }
-])
+const serviceSteps = computed(() => {
+  const order = activeOrder.value
+  const labels = [
+    ['提交需求', '待评估'],
+    ['社区评估', '待派单'],
+    ['派单与服务', '服务中'],
+    ['确认与评价', '待确认']
+  ]
+  const rank = { 待评估: 0, 已驳回: 0, 待派单: 1, 待接单: 1, 已接单: 2, 服务中: 2, 未完成: 2, 待确认: 3, 待评价: 3, 投诉处理中: 3, 已完成: 4 }
+  const current = rank[order?.status] ?? 0
+  return labels.map((item, index) => ({
+    label: item[0],
+    detail: order ? (index === 0 ? order.creator : item[1]) : '尚未开始',
+    done: index < current,
+    current: index === current
+  }))
+})
 
 function scrollTo(id) {
   document.querySelector(`#${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
-function submitService() {
-  serviceSubmitted.value = true
+function onSwitchElder(id) {
+  const result = care.setSelectedElder(id)
+  showToast(result.ok ? `已切换到 ${care.elderName(id)}` : result.message)
+}
+
+function openNotice(notice) {
+  care.markNoticeRead(notice.id)
+  showToast(notice.detail)
+}
+
+async function submitService() {
+  if (!serviceForm.expectAt) {
+    showToast('请选择期望时间')
+    return
+  }
+  const result = await care.createOrder({
+    elderId: care.selectedElderId,
+    type: serviceForm.type,
+    expectAt: serviceForm.expectAt,
+    note: serviceForm.note,
+    creator: care.FAMILY_NAME
+  })
+  if (!result.ok) {
+    showToast(result.message)
+    return
+  }
   serviceFormOpen.value = false
-  showToast('服务需求已提交，社区将尽快联系你')
+  serviceForm.note = ''
+  showToast(result.message)
 }
 
-function confirmService() {
-  serviceConfirmed.value = true
-  showToast('已确认服务完成，可以继续提交评价或投诉')
+async function confirmService() {
+  if (!activeOrder.value) {
+    showToast('还没有可确认的服务')
+    return
+  }
+  const result = await care.confirmOrder(activeOrder.value.id, { by: care.FAMILY_NAME, ok: true, reason: '' })
+  showToast(result?.message || '确认失败')
 }
 
-function submitFeedback() {
+async function submitFeedback() {
+  if (!activeOrder.value) {
+    showToast('还没有可反馈的服务')
+    return
+  }
+  const result = await care.feedbackOrder(activeOrder.value.id, {
+    by: care.FAMILY_NAME,
+    kind: feedbackForm.type === '投诉建议' ? '投诉' : '评价',
+    note: feedbackForm.note,
+    score: 5
+  })
+  if (!result.ok) {
+    showToast(result.message)
+    return
+  }
   feedbackOpen.value = false
-  showToast(feedbackForm.type === '投诉建议' ? '投诉建议已提交，社区会尽快处理' : '服务评价已提交，感谢你的反馈')
   feedbackForm.note = ''
+  showToast(result.message)
 }
 
 function showToast(message) {
@@ -323,12 +401,15 @@ function logout() {
 .family-kpi--amber { --tone: #f2a63b; }
 .family-kpi--purple { --tone: #7a5bf0; }
 .family-content { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(300px, .6fr); gap: 16px; margin-top: 16px; }
+.family-content.is-single { grid-template-columns: 1fr; }
+.field-note { margin: 10px 0 0; color: $text-3; font-size: 12px; }
 .family-content__main, .family-content__aside { display: grid; gap: 16px; align-content: start; }
 .family-panel { padding: 20px; border: 1px solid $border; border-radius: 12px; background: $panel; box-shadow: $shadow-sm; }
 .family-panel__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 15px; padding-bottom: 16px; border-bottom: 1px solid $border-soft; }
 .family-panel__head h2 { margin: 7px 0 0; color: $text-1; font-size: 17px; letter-spacing: -.025em; }
 .status-tag { display: inline-flex; align-items: center; gap: 6px; padding: 6px 9px; border-radius: 99px; font-size: 10px; }
 .status-tag--green { color: var(--c-green-ink); background: color-mix(in srgb, $green 12%, transparent); }
+.status-tag--amber { color: var(--c-amber-ink); background: color-mix(in srgb, $amber 16%, transparent); }
 .status-tag i { width: 6px; height: 6px; border-radius: 50%; background: $green; }
 .health-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; padding: 17px 0; }
 .vital-card { padding: 13px; border: 1px solid $border-soft; border-radius: 9px; background: $panel-sub; }

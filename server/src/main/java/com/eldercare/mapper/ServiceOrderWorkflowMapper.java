@@ -11,8 +11,14 @@ import java.util.Map;
 
 @Mapper
 public interface ServiceOrderWorkflowMapper {
-    @Select("SELECT id, community_id AS communityId, status, staff_id AS staffId, creator_id AS creatorId, create_time AS createTime, service_start_time AS startTime FROM service_order WHERE id=#{id} AND (#{community} IS NULL OR community_id=#{community}) FOR UPDATE")
+    @Select("SELECT id, community_id AS communityId, elder_id AS elderId, status, staff_id AS staffId, creator_id AS creatorId, create_time AS createTime, service_start_time AS startTime FROM service_order WHERE id=#{id} AND (#{community} IS NULL OR community_id=#{community}) FOR UPDATE")
     Map<String,Object> lockOrder(@Param("id") String id, @Param("community") String community);
+
+    @Select("SELECT elder_id FROM sys_user WHERE id=#{userId}")
+    String selectUserElderId(@Param("userId") String userId);
+
+    @Select("SELECT id FROM family_elder_relation WHERE family_user_id=#{userId} AND elder_id=#{elderId} AND status='已生效' LIMIT 1")
+    String activeFamilyBinding(@Param("userId") String userId, @Param("elderId") String elderId);
 
     @Select("SELECT id, name FROM staff WHERE id=#{staffId} AND community_id=#{communityId} AND on_duty=1 AND status='在岗' LIMIT 1 FOR UPDATE")
     Map<String,Object> lockEligibleStaff(@Param("staffId") String staffId, @Param("communityId") String communityId);

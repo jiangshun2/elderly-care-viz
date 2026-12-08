@@ -55,6 +55,18 @@ function selectRole(key) {
 
 selectRole(selectedRole.value)
 
+function consoleRole(user) {
+  if (!user) return ''
+  if (user.role === 'elder') return 'elder'
+  if (user.role === 'family') return 'family'
+  if (user.role === 'community_admin') return 'community'
+  if (user.staffId) return 'staff'
+  return ''
+}
+function homeLabel(role) {
+  return { elder: '老人端', family: '子女端', staff: '工作人员端', community: '社区端', system: '系统管理端' }[role] || '对应端'
+}
+
 async function submit() {
   if (!form.username || !form.password || loading.value) {
     error.value = '请输入账号和密码'
@@ -69,15 +81,29 @@ async function submit() {
         ? { id: 'family-demo', username: form.username, displayName: '林女士', role: 'family_user', roleLabel: '子女账号', allCommunities: false, communities: [{ id: 'C01', name: '西湖社区' }], modules: ['family'] }
         : { id: selectedRole.value + '-demo', username: form.username, displayName: currentRole.value.label, role: selectedRole.value === 'community' ? 'community_admin' : selectedRole.value + '_user', roleLabel: currentRole.value.label, allCommunities: selectedRole.value === 'community' || selectedRole.value === 'system', communities: COMMUNITIES.map(({ id, name }) => ({ id, name })), modules: ['overview', 'health', 'service', 'emergency', 'staff', 'elder', 'admin', 'my'] }
       setSessionAuth('mock-' + selectedRole.value + '-token', profile)
+      // 路由守卫只认这个标记，避免刷新后被 main.js 的演示管理员资料覆盖掉入口。
+      sessionStorage.setItem('ROLE_DEMO_ROLE', selectedRole.value)
       sessionStorage.setItem('FAMILY_DEMO_AUTH', isFamily ? '1' : '0')
       store.setAuthorization(profile)
       await router.replace(homeByRole[selectedRole.value])
       return
     }
     const result = await login({ username: form.username, password: form.password, remember: false })
+    const actual = consoleRole(result.user)
+    if (!actual) {
+      error.value = '这个账号还不是五端身份。请注册老人或子女账号，或使用已绑定岗位的工作人员。'
+      return
+    }
+    if (actual !== selectedRole.value && !(result.user.role === 'community_admin' && (selectedRole.value === 'community' || selectedRole.value === 'system'))) {
+      error.value = `该账号会进入${homeLabel(actual)}，请改选对应角色后再登录。`
+      return
+    }
+    const entry = result.user.role === 'community_admin' ? selectedRole.value : actual
     setSessionAuth(result.accessToken, result.user)
+    sessionStorage.setItem('ROLE_DEMO_ROLE', entry)
+    sessionStorage.setItem('FAMILY_DEMO_AUTH', entry === 'family' ? '1' : '0')
     store.setAuthorization(result.user)
-    await router.replace(homeByRole[selectedRole.value] || '/dashboard')
+    await router.replace(homeByRole[entry] || '/dashboard')
   } catch (cause) {
     error.value = cause?.response?.data?.message || cause?.message || '登录失败，请检查账号和密码。'
   } finally {

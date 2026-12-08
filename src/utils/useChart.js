@@ -1,5 +1,6 @@
 import { onMounted, onBeforeUnmount, ref, watch, nextTick } from 'vue'
-import { echarts } from './echarts'
+import { theme as colorTheme } from '@/composables/useTheme'
+import { adaptChartOption, echarts } from './echarts'
 
 /**
  * 深拷贝并剥离 Vue 响应式代理。
@@ -33,11 +34,16 @@ export function useChart(elRef, getOption, theme = 'care') {
   let lastSize = { width: 0, height: 0 }
 
   /** 用最新 option 重绘 */
+  /** 深色主题要换 echarts 主题名，并把浅色字色映射掉，否则驾驶舱在暗色下会发灰发白。 */
+  function themeName() {
+    return colorTheme.value === 'dark' ? 'care-dark' : 'care'
+  }
+
   function render() {
     if (!chart.value) return
     const option = getOption()
     if (!option) return
-    chart.value.setOption(toPlain(option))
+    chart.value.setOption(adaptChartOption(toPlain(option), colorTheme.value === 'dark'))
   }
 
   /** 销毁并重建实例（最终兜底：连 notMerge 也失败时才走这里） */
@@ -48,8 +54,8 @@ export function useChart(elRef, getOption, theme = 'care') {
       chart.value.dispose()
       chart.value = null
     }
-    chart.value = echarts.init(elRef.value, theme)
-    if (option) chart.value.setOption(toPlain(option))
+    chart.value = echarts.init(elRef.value, themeName())
+    if (option) chart.value.setOption(adaptChartOption(toPlain(option), colorTheme.value === 'dark'))
   }
 
   /**
@@ -94,7 +100,7 @@ export function useChart(elRef, getOption, theme = 'care') {
   onMounted(async () => {
     await nextTick()
     if (!elRef.value) return
-    chart.value = echarts.init(elRef.value, theme)
+    chart.value = echarts.init(elRef.value, themeName())
     render()
 
     observer = new ResizeObserver((entries) => {
@@ -113,6 +119,8 @@ export function useChart(elRef, getOption, theme = 'care') {
 
   // 仅在 option 引用变化时重绘（不加 deep，避免深度遍历响应式代理造成重复渲染）
   watch(getOption, render)
+  // 主题切换时实例上的色板不会自己变，需要按 care / care-dark 重建。
+  watch(colorTheme, () => rebuild())
 
   onBeforeUnmount(() => {
     window.removeEventListener('resize', handleWindowResize)

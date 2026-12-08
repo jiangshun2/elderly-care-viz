@@ -124,16 +124,26 @@ public class AuthService {
         result.put("allCommunities", principal.hasOrganizationScope());
         result.put("communities", communities);
         // 个人账号可见的社区工作台模块由社区管理员分配，前端据此渲染菜单
-        result.put("modules", "community_admin".equals(user.getRoleKey())
-                ? List.of("overview", "health", "service", "emergency", "staff", "elder")
-                : accountService.grantedModules(user.getId()));
+        result.put("elderId", user.getElderId());
+        if ("elder".equals(user.getRoleKey()) || "family".equals(user.getRoleKey())) {
+            result.put("modules", List.of("portal", "my", "care"));
+            result.put("allCommunities", false);
+            result.put("communities", List.of());
+        } else {
+            result.put("modules", "community_admin".equals(user.getRoleKey())
+                    ? List.of("overview", "health", "service", "emergency", "staff", "elder", "care")
+                    : accountService.grantedModules(user.getId()));
+        }
         return result;
     }
 
     /** 岗位显示名：社区管理员 / 个人账号 / 养老机构账号 */
     public String roleLabel(SystemUser user) {
         if ("community_admin".equals(user.getRoleKey())) return "社区管理员";
+        if ("elder".equals(user.getRoleKey())) return "老人账号";
+        if ("family".equals(user.getRoleKey())) return "子女账号";
         if (user.getInstitutionId() != null && !user.getInstitutionId().isBlank()) return "养老机构账号";
+        if (user.getStaffId() != null && !user.getStaffId().isBlank()) return "工作人员";
         return "个人账号";
     }
 
