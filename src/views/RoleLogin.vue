@@ -69,6 +69,8 @@ async function submit() {
         ? { id: 'family-demo', username: form.username, displayName: '林女士', role: 'family_user', roleLabel: '子女账号', allCommunities: false, communities: [{ id: 'C01', name: '西湖社区' }], modules: ['family'] }
         : { id: selectedRole.value + '-demo', username: form.username, displayName: currentRole.value.label, role: selectedRole.value === 'community' ? 'community_admin' : selectedRole.value + '_user', roleLabel: currentRole.value.label, allCommunities: selectedRole.value === 'community' || selectedRole.value === 'system', communities: COMMUNITIES.map(({ id, name }) => ({ id, name })), modules: ['overview', 'health', 'service', 'emergency', 'staff', 'elder', 'admin', 'my'] }
       setSessionAuth('mock-' + selectedRole.value + '-token', profile)
+      // 路由守卫只认这个标记，避免刷新后被 main.js 的演示管理员资料覆盖掉入口。
+      sessionStorage.setItem('ROLE_DEMO_ROLE', selectedRole.value)
       sessionStorage.setItem('FAMILY_DEMO_AUTH', isFamily ? '1' : '0')
       store.setAuthorization(profile)
       await router.replace(homeByRole[selectedRole.value])
@@ -76,6 +78,8 @@ async function submit() {
     }
     const result = await login({ username: form.username, password: form.password, remember: false })
     setSessionAuth(result.accessToken, result.user)
+    sessionStorage.setItem('ROLE_DEMO_ROLE', selectedRole.value)
+    sessionStorage.setItem('FAMILY_DEMO_AUTH', selectedRole.value === 'family' ? '1' : '0')
     store.setAuthorization(result.user)
     await router.replace(homeByRole[selectedRole.value] || '/dashboard')
   } catch (cause) {

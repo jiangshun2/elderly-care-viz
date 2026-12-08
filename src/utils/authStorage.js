@@ -65,6 +65,9 @@ export function disableRemember() {
 export function clearAuth() {
   sessionStorage.removeItem(TOKEN_KEY)
   sessionStorage.removeItem(PROFILE_KEY)
+  // 五端演示身份和正式令牌一起清掉，避免退出后还能打开另一个角色的页面。
+  sessionStorage.removeItem('ROLE_DEMO_ROLE')
+  sessionStorage.removeItem('FAMILY_DEMO_AUTH')
   disableRemember()
 }
 

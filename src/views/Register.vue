@@ -4,7 +4,11 @@
       <div class="login-mark" aria-hidden="true">康</div>
       <p class="eyebrow">COMMUNITY CARE PLATFORM</p>
       <h1 id="register-title">注册个人账号</h1>
-      <p class="intro">使用常用邮箱注册，注册成功后可登录个人中心并使用养老服务。</p>
+      <p class="intro">注册后只能成为老人或子女账号。工作人员、社区管理员和系统管理员不能在这里自行开通。</p>
+      <div class="account-type" role="radiogroup" aria-label="注册身份">
+        <label><input v-model="form.accountType" type="radio" value="elder" /> 老人账号</label>
+        <label><input v-model="form.accountType" type="radio" value="family" /> 子女账号</label>
+      </div>
       <p v-if="USE_MOCK" class="mock-note" role="status">
         当前为静态演示模式（VITE_USE_MOCK=true），注册与邮件验证码不可用。关闭 Mock 并配置 SMTP 后即可使用。
       </p>
@@ -55,7 +59,7 @@ const countdown = ref(0)
 const error = ref('')
 let timer = null
 
-const form = reactive({ email: '', code: '', password: '', confirmPassword: '' })
+const form = reactive({ email: '', code: '', password: '', confirmPassword: '', accountType: 'family' })
 
 const validateConfirm = (rule, value, callback) => {
   if (!value) callback(new Error('请再次输入密码'))
@@ -115,11 +119,15 @@ async function submit() {
   loading.value = true
   error.value = ''
   try {
+    // 页面先记下身份。当前注册接口只接收邮箱和口令，多出来的 accountType 会被忽略，
+    // 服务端仍写成 personal，不能在这里升成管理员。
+    sessionStorage.setItem('REGISTER_ACCOUNT_TYPE', form.accountType)
     await register({
       email: form.email.trim(),
       code: form.code.trim(),
       password: form.password,
-      confirmPassword: form.confirmPassword
+      confirmPassword: form.confirmPassword,
+      accountType: form.accountType
     })
     ElMessage.success('注册成功，请使用邮箱和密码登录')
     await router.replace('/login')
@@ -139,7 +147,9 @@ onBeforeUnmount(() => clearInterval(timer))
 .login-mark { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 15px; background: linear-gradient(135deg,#3a6ff0,#12b0a4); color: white; font-size: 21px; font-weight: 700; }
 .eyebrow { margin: 26px 0 8px; color: #71819c; letter-spacing: .12em; font-size: 10px; font-weight: 700; }
 h1 { margin: 0; color: #1e2c44; font-size: 23px; }
-.intro { margin: 12px 0 26px; color: #75839a; font-size: 13px; line-height: 1.7; }
+.intro { margin: 12px 0 16px; color: #75839a; font-size: 13px; line-height: 1.7; }
+.account-type { display: flex; gap: 16px; margin: 0 0 18px; color: $text-1; font-size: 14px; }
+.account-type label { display: inline-flex; align-items: center; gap: 6px; }
 .mock-note { margin: 0 0 18px; padding: 10px 12px; border-radius: 10px; background: rgba(242,166,59,.12); color: #a86a12; font-size: 12px; line-height: 1.6; }
 .code-row { display: flex; gap: 10px; width: 100%; }
 .code-row .el-input { flex: 1; }

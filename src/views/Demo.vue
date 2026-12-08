@@ -1057,5 +1057,9 @@ function toggleJourney() {
 @media (prefers-reduced-motion: reduce) {
   .button, .role-tab, .service-card { transition: none; }
   .button:hover, .role-tab:hover, .service-card:hover { transform: none; }
+  .journey-track, .journey-track::before, .journey-step { transition: none; transform: none; }
+  .journey-track { max-height: none; opacity: 1; }
+  .journey-track:not(.is-open) { display: none; }
+  .journey-step { opacity: 1; }
 }
 </style>

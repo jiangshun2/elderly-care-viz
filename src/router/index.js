@@ -43,28 +43,190 @@ export const routes = [
     meta: { title: '个人中心', requiresFamilyDemo: true, familyBusiness: 'profile' }
   },
   {
+    path: '/family/elders',
+    name: 'FamilyElders',
+    component: () => import('@/views/Family.vue'),
+    meta: { title: '我的老人', requiresFamilyDemo: true, section: 'elders' }
+  },
+  {
+    path: '/family/health',
+    name: 'FamilyHealth',
+    component: () => import('@/views/Family.vue'),
+    meta: { title: '健康摘要', requiresFamilyDemo: true, section: 'health' }
+  },
+  {
+    path: '/family/services',
+    name: 'FamilyServices',
+    component: () => import('@/views/Family.vue'),
+    meta: { title: '服务进度', requiresFamilyDemo: true, section: 'services' }
+  },
+  {
+    path: '/family/notifications',
+    name: 'FamilyNotifications',
+    component: () => import('@/views/Family.vue'),
+    meta: { title: '通知消息', requiresFamilyDemo: true, section: 'notifications' }
+  },
+  {
     path: '/elder',
     name: 'Elder',
     component: () => import('@/views/Elder.vue'),
-    meta: { title: '老人端', public: true, roleDemo: true }
+    meta: { title: '老人端', roleDemo: 'elder', section: 'home' }
+  },
+  {
+    path: '/elder/health',
+    name: 'ElderHealth',
+    component: () => import('@/views/Elder.vue'),
+    meta: { title: '我的健康', roleDemo: 'elder', section: 'health' }
+  },
+  {
+    path: '/elder/service',
+    name: 'ElderService',
+    component: () => import('@/views/Elder.vue'),
+    meta: { title: '我的服务', roleDemo: 'elder', section: 'service' }
+  },
+  {
+    path: '/elder/followup',
+    name: 'ElderFollowup',
+    component: () => import('@/views/Elder.vue'),
+    meta: { title: '随访安排', roleDemo: 'elder', section: 'followup' }
+  },
+  {
+    path: '/elder/emergency',
+    name: 'ElderEmergency',
+    component: () => import('@/views/Elder.vue'),
+    meta: { title: '紧急求助', roleDemo: 'elder', section: 'emergency' }
+  },
+  {
+    path: '/elder/messages',
+    name: 'ElderMessages',
+    component: () => import('@/views/Elder.vue'),
+    meta: { title: '通知消息', roleDemo: 'elder', section: 'messages' }
   },
   {
     path: '/staff-workbench',
     name: 'StaffWorkbench',
     component: () => import('@/views/StaffWorkbench.vue'),
-    meta: { title: '工作人员端', public: true, roleDemo: true }
+    meta: { title: '工作人员端', roleDemo: 'staff', section: 'home' }
+  },
+  {
+    path: '/staff-workbench/followups',
+    name: 'StaffFollowups',
+    component: () => import('@/views/StaffWorkbench.vue'),
+    meta: { title: '健康随访', roleDemo: 'staff', section: 'followups' }
+  },
+  {
+    path: '/staff-workbench/orders',
+    name: 'StaffOrders',
+    component: () => import('@/views/StaffWorkbench.vue'),
+    meta: { title: '服务工单', roleDemo: 'staff', section: 'orders' }
+  },
+  {
+    path: '/staff-workbench/events',
+    name: 'StaffEvents',
+    component: () => import('@/views/StaffWorkbench.vue'),
+    meta: { title: '紧急事件', roleDemo: 'staff', section: 'events' }
+  },
+  {
+    path: '/staff-workbench/elders',
+    name: 'StaffElders',
+    component: () => import('@/views/StaffWorkbench.vue'),
+    meta: { title: '老人档案', roleDemo: 'staff', section: 'elders' }
+  },
+  {
+    path: '/staff-workbench/tasks',
+    name: 'StaffTasks',
+    component: () => import('@/views/StaffWorkbench.vue'),
+    meta: { title: '我的任务', roleDemo: 'staff', section: 'tasks' }
   },
   {
     path: '/community',
     name: 'CommunityConsole',
     component: () => import('@/views/CommunityConsole.vue'),
-    meta: { title: '社区端', public: true, roleDemo: true }
+    meta: { title: '社区端', roleDemo: 'community', section: 'home' }
+  },
+  {
+    path: '/community/elders',
+    name: 'CommunityElders',
+    component: () => import('@/views/CommunityConsole.vue'),
+    meta: { title: '老人和家属', roleDemo: 'community', section: 'elders' }
+  },
+  {
+    path: '/community/staff',
+    name: 'CommunityStaff',
+    component: () => import('@/views/CommunityConsole.vue'),
+    meta: { title: '工作人员', roleDemo: 'community', section: 'staff' }
+  },
+  {
+    path: '/community/resources',
+    name: 'CommunityResources',
+    component: () => import('@/views/CommunityConsole.vue'),
+    meta: { title: '服务资源', roleDemo: 'community', section: 'resources' }
+  },
+  {
+    path: '/community/orders',
+    name: 'CommunityOrders',
+    component: () => import('@/views/CommunityConsole.vue'),
+    meta: { title: '工单管理', roleDemo: 'community', section: 'orders' }
+  },
+  {
+    path: '/community/events',
+    name: 'CommunityEvents',
+    component: () => import('@/views/CommunityConsole.vue'),
+    meta: { title: '紧急事件', roleDemo: 'community', section: 'events' }
+  },
+  {
+    path: '/community/reports',
+    name: 'CommunityReports',
+    component: () => import('@/views/CommunityConsole.vue'),
+    meta: { title: '社区报表', roleDemo: 'community', section: 'reports' }
   },
   {
     path: '/system-admin',
     name: 'SystemAdminConsole',
     component: () => import('@/views/SystemAdminConsole.vue'),
-    meta: { title: '系统管理端', public: true, roleDemo: true }
+    meta: { title: '系统管理端', roleDemo: 'system', section: 'overview' }
+  },
+  {
+    path: '/system-admin/users',
+    name: 'SystemUsers',
+    component: () => import('@/views/SystemAdminConsole.vue'),
+    meta: { title: '用户管理', roleDemo: 'system', section: 'users' }
+  },
+  {
+    path: '/system-admin/roles',
+    name: 'SystemRoles',
+    component: () => import('@/views/SystemAdminConsole.vue'),
+    meta: { title: '角色权限', roleDemo: 'system', section: 'roles' }
+  },
+  {
+    path: '/system-admin/orgs',
+    name: 'SystemOrgs',
+    component: () => import('@/views/SystemAdminConsole.vue'),
+    meta: { title: '社区和机构', roleDemo: 'system', section: 'orgs' }
+  },
+  {
+    path: '/system-admin/dictionaries',
+    name: 'SystemDictionaries',
+    component: () => import('@/views/SystemAdminConsole.vue'),
+    meta: { title: '数据字典', roleDemo: 'system', section: 'dictionary' }
+  },
+  {
+    path: '/system-admin/rules',
+    name: 'SystemRules',
+    component: () => import('@/views/SystemAdminConsole.vue'),
+    meta: { title: '健康规则', roleDemo: 'system', section: 'rules' }
+  },
+  {
+    path: '/system-admin/audit',
+    name: 'SystemAudit',
+    component: () => import('@/views/SystemAdminConsole.vue'),
+    meta: { title: '审计日志', roleDemo: 'system', section: 'audit' }
+  },
+  {
+    path: '/system-admin/settings',
+    name: 'SystemSettings',
+    component: () => import('@/views/SystemAdminConsole.vue'),
+    meta: { title: '系统配置', roleDemo: 'system', section: 'settings' }
   },
   {
     path: '/',
@@ -202,6 +364,25 @@ export const ROLE_HOME = {
   personal: '/my'
 }
 
+/** 统一登录页选中的五个演示端。未登录不能靠地址直接进入。 */
+export const ROLE_DEMO_HOME = {
+  family: '/family',
+  elder: '/elder',
+  staff: '/staff-workbench',
+  community: '/community',
+  system: '/system-admin'
+}
+
+function requiredDemoRole(to) {
+  const path = to.path || ''
+  if (path === '/family' || path.startsWith('/family/')) return 'family'
+  if (path === '/elder' || path.startsWith('/elder/')) return 'elder'
+  if (path === '/staff-workbench' || path.startsWith('/staff-workbench/')) return 'staff'
+  if (path === '/community' || path.startsWith('/community/')) return 'community'
+  if (path === '/system-admin' || path.startsWith('/system-admin/')) return 'system'
+  return ''
+}
+
 /** 首次进入时用「记住我」的持久令牌恢复登录态；每次页面加载只尝试一次 */
 let restoreAttempted = false
 
@@ -221,11 +402,16 @@ async function restorePersistentAuth() {
 }
 
 router.beforeEach(async (to) => {
+  // 五个业务端先按演示身份分流。旧驾驶舱仍走下面的模块权限，互不替代。
+  const demoRole = requiredDemoRole(to)
+  if (demoRole) {
+    const current = sessionStorage.getItem('ROLE_DEMO_ROLE')
+    if (!current) return { name: 'Login', query: { redirect: to.fullPath, role: demoRole } }
+    if (current !== demoRole) return { path: ROLE_DEMO_HOME[current] || '/demo' }
+    return true
+  }
   if (USE_MOCK) {
     if (to.name === 'Login') return true
-    if (to.meta?.requiresFamilyDemo && sessionStorage.getItem('FAMILY_DEMO_AUTH') !== '1') {
-      return { name: 'Login', query: { redirect: to.fullPath, role: 'family' } }
-    }
     return true
   }
   await restorePersistentAuth()
@@ -246,6 +432,8 @@ router.beforeEach(async (to) => {
   useAppStore().setAuthorization(profile)
 
   if (to.name === 'Login') {
+    const demoRole = sessionStorage.getItem('ROLE_DEMO_ROLE')
+    if (demoRole && ROLE_DEMO_HOME[demoRole]) return ROLE_DEMO_HOME[demoRole]
     return ROLE_HOME[profile.role] || '/portal'
   }
 
