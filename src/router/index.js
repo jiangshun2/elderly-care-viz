@@ -13,9 +13,63 @@ import { clearAuth, getSessionProfile, getToken, hasPersistentToken, setSessionA
  */
 export const routes = [
   {
+    path: '/demo',
+    name: 'Demo',
+    component: () => import('@/views/Demo.vue'),
+    meta: { title: '产品体验 Demo', public: true }
+  },
+  {
+    path: '/family',
+    name: 'Family',
+    component: () => import('@/views/Family.vue'),
+    meta: { title: '子女端', requiresFamilyDemo: true }
+  },
+  {
+    path: '/family/courses',
+    name: 'FamilyCourses',
+    component: () => import('@/views/FamilyBusiness.vue'),
+    meta: { title: '我的课程', requiresFamilyDemo: true, familyBusiness: 'courses' }
+  },
+  {
+    path: '/family/products',
+    name: 'FamilyProducts',
+    component: () => import('@/views/FamilyBusiness.vue'),
+    meta: { title: '养老商品', requiresFamilyDemo: true, familyBusiness: 'products' }
+  },
+  {
+    path: '/family/profile',
+    name: 'FamilyProfile',
+    component: () => import('@/views/FamilyBusiness.vue'),
+    meta: { title: '个人中心', requiresFamilyDemo: true, familyBusiness: 'profile' }
+  },
+  {
+    path: '/elder',
+    name: 'Elder',
+    component: () => import('@/views/Elder.vue'),
+    meta: { title: '老人端', public: true, roleDemo: true }
+  },
+  {
+    path: '/staff-workbench',
+    name: 'StaffWorkbench',
+    component: () => import('@/views/StaffWorkbench.vue'),
+    meta: { title: '工作人员端', public: true, roleDemo: true }
+  },
+  {
+    path: '/community',
+    name: 'CommunityConsole',
+    component: () => import('@/views/CommunityConsole.vue'),
+    meta: { title: '社区端', public: true, roleDemo: true }
+  },
+  {
+    path: '/system-admin',
+    name: 'SystemAdminConsole',
+    component: () => import('@/views/SystemAdminConsole.vue'),
+    meta: { title: '系统管理端', public: true, roleDemo: true }
+  },
+  {
     path: '/',
     component: BasicLayout,
-    redirect: '/portal',
+    redirect: '/demo',
     children: [
       // —— 养老服务门户（普通用户可浏览）——
       {
@@ -128,9 +182,9 @@ export const routes = [
       }
     ]
   },
-  { path: '/login', name: 'Login', component: () => import('@/views/Login.vue'), meta: { title: '登录' } },
+  { path: '/login', name: 'Login', component: () => import('@/views/RoleLogin.vue'), meta: { title: '统一角色登录' } },
   { path: '/register', name: 'Register', component: () => import('@/views/Register.vue'), meta: { title: '注册', public: true } },
-  { path: '/:pathMatch(.*)*', redirect: '/portal' }
+  { path: '/:pathMatch(.*)*', redirect: '/demo' }
 ]
 
 const router = createRouter({
@@ -167,7 +221,13 @@ async function restorePersistentAuth() {
 }
 
 router.beforeEach(async (to) => {
-  if (USE_MOCK) return to.name === 'Login' ? { name: 'Dashboard' } : true
+  if (USE_MOCK) {
+    if (to.name === 'Login') return true
+    if (to.meta?.requiresFamilyDemo && sessionStorage.getItem('FAMILY_DEMO_AUTH') !== '1') {
+      return { name: 'Login', query: { redirect: to.fullPath, role: 'family' } }
+    }
+    return true
+  }
   await restorePersistentAuth()
   const token = getToken()
   const isPublic = to.meta?.public === true

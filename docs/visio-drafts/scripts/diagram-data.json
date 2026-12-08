@@ -1,0 +1,2625 @@
+{
+  "entities": [
+    {
+      "fig": "图3-3",
+      "entity": "系统用户",
+      "table": "sys_user",
+      "tableNum": 1,
+      "fields": [
+        "id",
+        "username",
+        "display_name",
+        "password_hash",
+        "role_key",
+        "staff_id",
+        "institution_id",
+        "community_scope",
+        "enabled",
+        "create_time",
+        "update_time"
+      ],
+      "pks": [
+        "id"
+      ],
+      "fileBase": "图3-3-系统用户实体属性图"
+    },
+    {
+      "fig": "图3-4",
+      "entity": "登录会话",
+      "table": "sys_auth_session",
+      "tableNum": 2,
+      "fields": [
+        "id",
+        "user_id",
+        "expires_at",
+        "revoked_at",
+        "create_time"
+      ],
+      "pks": [
+        "id"
+      ],
+      "fileBase": "图3-4-登录会话实体属性图"
+    },
+    {
+      "fig": "图3-5",
+      "entity": "邮箱验证码",
+      "table": "sys_email_verification",
+      "tableNum": 3,
+      "fields": [
+        "email",
+        "code_hash",
+        "salt",
+        "expires_at",
+        "last_sent_at",
+        "send_date",
+        "send_count_today",
+        "fail_count",
+        "used_at",
+        "create_time",
+        "update_time"
+      ],
+      "pks": [
+        "email"
+      ],
+      "fileBase": "图3-5-邮箱验证码实体属性图"
+    },
+    {
+      "fig": "图3-6",
+      "entity": "社区",
+      "table": "community",
+      "tableNum": 4,
+      "fields": [
+        "id",
+        "name",
+        "elders",
+        "service_radius",
+        "create_time"
+      ],
+      "pks": [
+        "id"
+      ],
+      "fileBase": "图3-6-社区实体属性图"
+    },
+    {
+      "fig": "图3-7",
+      "entity": "老人档案",
+      "table": "elder",
+      "tableNum": 5,
+      "fields": [
+        "id",
+        "name",
+        "gender",
+        "age",
+        "community_id",
+        "address",
+        "living",
+        "score",
+        "risk_score",
+        "risk_level",
+        "sbp",
+        "dbp",
+        "glu",
+        "hr",
+        "spo2",
+        "bmi",
+        "sbp_abn",
+        "dbp_abn",
+        "glu_abn",
+        "hr_abn",
+        "spo2_abn",
+        "bmi_abn",
+        "abnormal_flag",
+        "archived",
+        "monitored",
+        "device_bound",
+        "last_check",
+        "create_time"
+      ],
+      "pks": [
+        "id"
+      ],
+      "fileBase": "图3-7-老人档案实体属性图"
+    },
+    {
+      "fig": "图3-8",
+      "entity": "慢病标签",
+      "table": "elder_chronic",
+      "tableNum": 6,
+      "fields": [
+        "id",
+        "elder_id",
+        "chronic_name"
+      ],
+      "pks": [
+        "id"
+      ],
+      "fileBase": "图3-8-慢病标签实体属性图"
+    },
+    {
+      "fig": "图3-9",
+      "entity": "体征明细",
+      "table": "vital_sign",
+      "tableNum": 7,
+      "fields": [
+        "id",
+        "elder_id",
+        "community_id",
+        "check_time",
+        "sbp",
+        "dbp",
+        "glu",
+        "hr",
+        "spo2",
+        "bmi",
+        "abnormal_flag",
+        "device"
+      ],
+      "pks": [
+        "id"
+      ],
+      "fileBase": "图3-9-体征明细实体属性图"
+    },
+    {
+      "fig": "图3-10",
+      "entity": "指标异常",
+      "table": "vital_abnormal",
+      "tableNum": 8,
+      "fields": [
+        "id",
+        "elder_id",
+        "community_id",
+        "check_time",
+        "indicator",
+        "indicator_key",
+        "value",
+        "level_name",
+        "device"
+      ],
+      "pks": [
+        "id"
+      ],
+      "fileBase": "图3-10-指标异常实体属性图"
+    },
+    {
+      "fig": "图3-11",
+      "entity": "健康日统计",
+      "table": "health_daily_stat",
+      "tableNum": 9,
+      "fields": [
+        "id",
+        "stat_date",
+        "community_id",
+        "indicator_key",
+        "sample_cnt",
+        "abnormal_cnt",
+        "avg_value"
+      ],
+      "pks": [
+        "id"
+      ],
+      "fileBase": "图3-11-健康日统计实体属性图"
+    },
+    {
+      "fig": "图3-12",
+      "entity": "服务人员",
+      "table": "staff",
+      "tableNum": 10,
+      "fields": [
+        "id",
+        "name",
+        "role_name",
+        "community_id",
+        "age",
+        "phone",
+        "total_orders",
+        "avg_response",
+        "satisfaction",
+        "status",
+        "on_duty"
+      ],
+      "pks": [
+        "id"
+      ],
+      "fileBase": "图3-12-服务人员实体属性图"
+    },
+    {
+      "fig": "图3-13",
+      "entity": "人员技能",
+      "table": "staff_skill",
+      "tableNum": 11,
+      "fields": [
+        "id",
+        "staff_id",
+        "role_name",
+        "indicator",
+        "score"
+      ],
+      "pks": [
+        "id"
+      ],
+      "fileBase": "图3-13-人员技能实体属性图"
+    },
+    {
+      "fig": "图3-14",
+      "entity": "服务工单",
+      "table": "service_order",
+      "tableNum": 12,
+      "fields": [
+        "id",
+        "elder_id",
+        "community_id",
+        "service_type",
+        "staff_id",
+        "status",
+        "create_time",
+        "finish_time",
+        "service_start_time",
+        "service_note",
+        "priority",
+        "scheduled_time",
+        "creator_id",
+        "request_key",
+        "duration",
+        "wait_minutes"
+      ],
+      "pks": [
+        "id"
+      ],
+      "fileBase": "图3-14-服务工单实体属性图"
+    },
+    {
+      "fig": "图3-15",
+      "entity": "工单操作记录",
+      "table": "service_order_action",
+      "tableNum": 13,
+      "fields": [
+        "id",
+        "order_id",
+        "action_key",
+        "from_status",
+        "to_status",
+        "actor_id",
+        "actor_name",
+        "staff_id",
+        "contact_target",
+        "contact_channel",
+        "contact_outcome",
+        "note",
+        "create_time"
+      ],
+      "pks": [
+        "id"
+      ],
+      "fileBase": "图3-15-工单操作记录实体属性图"
+    },
+    {
+      "fig": "图3-16",
+      "entity": "服务评价",
+      "table": "service_review",
+      "tableNum": 14,
+      "fields": [
+        "id",
+        "order_id",
+        "elder_id",
+        "community_id",
+        "rating",
+        "dim_timely",
+        "dim_profession",
+        "dim_attitude",
+        "dim_match",
+        "dim_privacy",
+        "dim_family",
+        "content",
+        "create_time"
+      ],
+      "pks": [
+        "id"
+      ],
+      "fileBase": "图3-16-服务评价实体属性图"
+    },
+    {
+      "fig": "图3-17",
+      "entity": "紧急事件",
+      "table": "emergency_event",
+      "tableNum": 15,
+      "fields": [
+        "id",
+        "type_name",
+        "level_name",
+        "community_id",
+        "elder_id",
+        "device",
+        "trigger_type",
+        "staff_id",
+        "report_time",
+        "accept_time",
+        "dispatch_time",
+        "arrive_time",
+        "finish_time",
+        "response_time",
+        "handle_time",
+        "status",
+        "result"
+      ],
+      "pks": [
+        "id"
+      ],
+      "fileBase": "图3-17-紧急事件实体属性图"
+    },
+    {
+      "fig": "图3-18",
+      "entity": "事件操作记录",
+      "table": "emergency_event_action",
+      "tableNum": 16,
+      "fields": [
+        "id",
+        "event_id",
+        "action_key",
+        "from_status",
+        "to_status",
+        "actor_id",
+        "actor_name",
+        "staff_id",
+        "note",
+        "create_time"
+      ],
+      "pks": [
+        "id"
+      ],
+      "fileBase": "图3-18-事件操作记录实体属性图"
+    },
+    {
+      "fig": "图3-19",
+      "entity": "健康随访个案",
+      "table": "health_followup_case",
+      "tableNum": 17,
+      "fields": [
+        "abnormal_id",
+        "elder_id",
+        "community_id",
+        "status",
+        "owner_user_id",
+        "next_followup_date",
+        "version",
+        "created_at",
+        "updated_at"
+      ],
+      "pks": [
+        "abnormal_id"
+      ],
+      "fileBase": "图3-19-健康随访个案实体属性图"
+    },
+    {
+      "fig": "图3-20",
+      "entity": "随访操作记录",
+      "table": "health_followup_action",
+      "tableNum": 18,
+      "fields": [
+        "id",
+        "abnormal_id",
+        "action_key",
+        "from_status",
+        "to_status",
+        "actor_id",
+        "actor_name",
+        "contact_target",
+        "referral_to",
+        "next_followup_date",
+        "note",
+        "created_at"
+      ],
+      "pks": [
+        "id"
+      ],
+      "fileBase": "图3-20-随访操作记录实体属性图"
+    },
+    {
+      "fig": "图3-21",
+      "entity": "通知公告",
+      "table": "notice",
+      "tableNum": 19,
+      "fields": [
+        "id",
+        "level",
+        "title",
+        "create_time"
+      ],
+      "pks": [
+        "id"
+      ],
+      "fileBase": "图3-21-通知公告实体属性图"
+    },
+    {
+      "fig": "图3-22",
+      "entity": "通知送达",
+      "table": "notice_delivery",
+      "tableNum": 20,
+      "fields": [
+        "id",
+        "biz_type",
+        "biz_id",
+        "community_id",
+        "channel",
+        "target_role",
+        "target_user_id",
+        "target_name",
+        "sent_by",
+        "sent_by_name",
+        "sent_at",
+        "acknowledged_at",
+        "acknowledged_by",
+        "note"
+      ],
+      "pks": [
+        "id"
+      ],
+      "fileBase": "图3-22-通知送达实体属性图"
+    },
+    {
+      "fig": "图3-23",
+      "entity": "审计日志",
+      "table": "audit_log",
+      "tableNum": 21,
+      "fields": [
+        "id",
+        "user_id",
+        "username",
+        "display_name",
+        "role_key",
+        "action",
+        "module",
+        "target_type",
+        "target_id",
+        "community_id",
+        "detail",
+        "ip",
+        "user_agent",
+        "create_time"
+      ],
+      "pks": [
+        "id"
+      ],
+      "fileBase": "图3-23-审计日志实体属性图"
+    },
+    {
+      "fig": "图3-24",
+      "entity": "登录限速",
+      "table": "login_attempt",
+      "tableNum": 22,
+      "fields": [
+        "scope_key",
+        "attempt_count",
+        "window_started",
+        "locked_until",
+        "updated_at"
+      ],
+      "pks": [
+        "scope_key"
+      ],
+      "fileBase": "图3-24-登录限速实体属性图"
+    },
+    {
+      "fig": "图3-25",
+      "entity": "账号模块授权",
+      "table": "sys_account_permission",
+      "tableNum": 23,
+      "fields": [
+        "user_id",
+        "module",
+        "granted_by",
+        "granted_at"
+      ],
+      "pks": [
+        "user_id",
+        "module"
+      ],
+      "fileBase": "图3-25-账号模块授权实体属性图"
+    },
+    {
+      "fig": "图3-26",
+      "entity": "导出申请",
+      "table": "export_request",
+      "tableNum": 24,
+      "fields": [
+        "id",
+        "requester_id",
+        "requester_name",
+        "role_key",
+        "type",
+        "community_id",
+        "days",
+        "fields",
+        "reason",
+        "status",
+        "reviewer_id",
+        "reviewer_name",
+        "review_note",
+        "reviewed_at",
+        "token",
+        "expires_at",
+        "content",
+        "rows_count",
+        "downloaded_at",
+        "created_at"
+      ],
+      "pks": [
+        "id"
+      ],
+      "fileBase": "图3-26-导出申请实体属性图"
+    },
+    {
+      "fig": "图3-27",
+      "entity": "字段策略",
+      "table": "sys_field_policy",
+      "tableNum": 25,
+      "fields": [
+        "role_key",
+        "resource",
+        "allowed",
+        "updated_by",
+        "updated_at"
+      ],
+      "pks": [
+        "role_key",
+        "resource"
+      ],
+      "fileBase": "图3-27-字段策略实体属性图"
+    },
+    {
+      "fig": "图3-28",
+      "entity": "养老机构",
+      "table": "institution",
+      "tableNum": 26,
+      "fields": [
+        "id",
+        "name",
+        "type",
+        "category",
+        "city",
+        "district",
+        "address",
+        "beds",
+        "price_month",
+        "tags",
+        "facilities",
+        "intro",
+        "contact_name",
+        "contact_phone",
+        "status",
+        "applicant_id",
+        "account_id",
+        "review_note",
+        "reviewed_by",
+        "reviewed_at",
+        "created_at"
+      ],
+      "pks": [
+        "id"
+      ],
+      "fileBase": "图3-28-养老机构实体属性图"
+    },
+    {
+      "fig": "图3-29",
+      "entity": "老年大学课程",
+      "table": "elder_course",
+      "tableNum": 27,
+      "fields": [
+        "id",
+        "name",
+        "category",
+        "teacher",
+        "schedule",
+        "place",
+        "capacity",
+        "enrolled",
+        "price",
+        "intro",
+        "created_at"
+      ],
+      "pks": [
+        "id"
+      ],
+      "fileBase": "图3-29-老年大学课程实体属性图"
+    },
+    {
+      "fig": "图3-30",
+      "entity": "养老保健品",
+      "table": "health_product",
+      "tableNum": 28,
+      "fields": [
+        "id",
+        "name",
+        "category",
+        "brand",
+        "price",
+        "unit",
+        "stock",
+        "sales",
+        "intro",
+        "created_at"
+      ],
+      "pks": [
+        "id"
+      ],
+      "fileBase": "图3-30-养老保健品实体属性图"
+    },
+    {
+      "fig": "图3-31",
+      "entity": "养老咨询",
+      "table": "consultation",
+      "tableNum": 29,
+      "fields": [
+        "id",
+        "user_id",
+        "contact_name",
+        "contact_phone",
+        "topic",
+        "content",
+        "status",
+        "reply",
+        "replied_by",
+        "created_at",
+        "replied_at"
+      ],
+      "pks": [
+        "id"
+      ],
+      "fileBase": "图3-31-养老咨询实体属性图"
+    },
+    {
+      "fig": "图3-32",
+      "entity": "购买记录",
+      "table": "purchase",
+      "tableNum": 30,
+      "fields": [
+        "id",
+        "user_id",
+        "product_id",
+        "quantity",
+        "amount",
+        "status",
+        "created_at"
+      ],
+      "pks": [
+        "id"
+      ],
+      "fileBase": "图3-32-购买记录实体属性图"
+    },
+    {
+      "fig": "图3-33",
+      "entity": "数据字典",
+      "table": "sys_dict",
+      "tableNum": 31,
+      "fields": [
+        "id",
+        "dict_type",
+        "code",
+        "name",
+        "color",
+        "extra",
+        "sort"
+      ],
+      "pks": [
+        "id"
+      ],
+      "fileBase": "图3-33-数据字典实体属性图"
+    }
+  ],
+  "erPositions": {
+    "系统用户": [
+      3.0,
+      12.5
+    ],
+    "登录会话": [
+      1.2,
+      14.0
+    ],
+    "账号模块授权": [
+      1.2,
+      11.2
+    ],
+    "导出申请": [
+      1.2,
+      9.5
+    ],
+    "审计日志": [
+      4.8,
+      14.0
+    ],
+    "邮箱验证码": [
+      1.2,
+      7.8
+    ],
+    "登录限速": [
+      1.2,
+      6.2
+    ],
+    "字段策略": [
+      1.2,
+      4.6
+    ],
+    "社区": [
+      9.5,
+      14.2
+    ],
+    "老人档案": [
+      9.5,
+      11.5
+    ],
+    "慢病标签": [
+      7.0,
+      9.8
+    ],
+    "体征明细": [
+      9.5,
+      9.5
+    ],
+    "指标异常": [
+      12.0,
+      9.8
+    ],
+    "健康日统计": [
+      12.2,
+      14.0
+    ],
+    "健康随访个案": [
+      14.5,
+      9.5
+    ],
+    "随访操作记录": [
+      16.8,
+      9.5
+    ],
+    "服务人员": [
+      7.0,
+      7.0
+    ],
+    "人员技能": [
+      4.8,
+      7.0
+    ],
+    "服务工单": [
+      9.5,
+      6.5
+    ],
+    "工单操作记录": [
+      12.0,
+      6.5
+    ],
+    "服务评价": [
+      9.5,
+      4.5
+    ],
+    "紧急事件": [
+      14.5,
+      6.5
+    ],
+    "事件操作记录": [
+      16.8,
+      6.5
+    ],
+    "通知公告": [
+      16.8,
+      14.0
+    ],
+    "通知送达": [
+      19.0,
+      14.0
+    ],
+    "养老机构": [
+      4.8,
+      12.5
+    ],
+    "养老咨询": [
+      4.8,
+      4.5
+    ],
+    "养老保健品": [
+      7.0,
+      3.0
+    ],
+    "购买记录": [
+      9.5,
+      3.0
+    ],
+    "老年大学课程": [
+      12.0,
+      3.0
+    ],
+    "数据字典": [
+      16.8,
+      3.0
+    ]
+  },
+  "erRels": [
+    {
+      "name": "管辖",
+      "a": "社区",
+      "b": "老人档案",
+      "card": "1:n"
+    },
+    {
+      "name": "配置",
+      "a": "社区",
+      "b": "服务人员",
+      "card": "1:n"
+    },
+    {
+      "name": "产生",
+      "a": "社区",
+      "b": "服务工单",
+      "card": "1:n"
+    },
+    {
+      "name": "上报",
+      "a": "社区",
+      "b": "紧急事件",
+      "card": "1:n"
+    },
+    {
+      "name": "统计",
+      "a": "社区",
+      "b": "健康日统计",
+      "card": "1:n"
+    },
+    {
+      "name": "标注",
+      "a": "老人档案",
+      "b": "慢病标签",
+      "card": "1:n"
+    },
+    {
+      "name": "监测",
+      "a": "老人档案",
+      "b": "体征明细",
+      "card": "1:n"
+    },
+    {
+      "name": "检出",
+      "a": "老人档案",
+      "b": "指标异常",
+      "card": "1:n"
+    },
+    {
+      "name": "对应",
+      "a": "指标异常",
+      "b": "健康随访个案",
+      "card": "1:1"
+    },
+    {
+      "name": "记录",
+      "a": "服务工单",
+      "b": "工单操作记录",
+      "card": "1:n"
+    },
+    {
+      "name": "记录",
+      "a": "紧急事件",
+      "b": "事件操作记录",
+      "card": "1:n"
+    },
+    {
+      "name": "记录",
+      "a": "健康随访个案",
+      "b": "随访操作记录",
+      "card": "1:n"
+    },
+    {
+      "name": "持有",
+      "a": "系统用户",
+      "b": "登录会话",
+      "card": "1:n"
+    },
+    {
+      "name": "授权",
+      "a": "系统用户",
+      "b": "账号模块授权",
+      "card": "1:n"
+    },
+    {
+      "name": "申请",
+      "a": "系统用户",
+      "b": "导出申请",
+      "card": "1:n"
+    },
+    {
+      "name": "审计",
+      "a": "系统用户",
+      "b": "审计日志",
+      "card": "1:n"
+    },
+    {
+      "name": "咨询",
+      "a": "系统用户",
+      "b": "养老咨询",
+      "card": "1:n"
+    },
+    {
+      "name": "下单",
+      "a": "系统用户",
+      "b": "购买记录",
+      "card": "1:n"
+    },
+    {
+      "name": "具备",
+      "a": "服务人员",
+      "b": "人员技能",
+      "card": "1:n"
+    },
+    {
+      "name": "评价",
+      "a": "服务工单",
+      "b": "服务评价",
+      "card": "1:n"
+    },
+    {
+      "name": "售出",
+      "a": "养老保健品",
+      "b": "购买记录",
+      "card": "1:n"
+    },
+    {
+      "name": "归属",
+      "a": "老人档案",
+      "b": "服务工单",
+      "card": "1:n"
+    },
+    {
+      "name": "执行",
+      "a": "服务人员",
+      "b": "服务工单",
+      "card": "1:n"
+    },
+    {
+      "name": "绑定",
+      "a": "养老机构",
+      "b": "系统用户",
+      "card": "1:n"
+    },
+    {
+      "name": "所属",
+      "a": "体征明细",
+      "b": "社区",
+      "card": "n:1"
+    },
+    {
+      "name": "所属",
+      "a": "指标异常",
+      "b": "社区",
+      "card": "n:1"
+    },
+    {
+      "name": "随访归属",
+      "a": "健康随访个案",
+      "b": "社区",
+      "card": "n:1"
+    },
+    {
+      "name": "送达",
+      "a": "通知公告",
+      "b": "通知送达",
+      "card": "1:n"
+    }
+  ],
+  "sequences": [
+    {
+      "fig": "图4-1",
+      "title": "用户登录模块时序图",
+      "objects": [
+        ":登录页",
+        ":认证接口",
+        ":登录限速",
+        ":系统用户",
+        ":登录会话"
+      ],
+      "messages": [
+        {
+          "from": 0,
+          "to": 1,
+          "text": "1：提交账号与口令",
+          "kind": "sync"
+        },
+        {
+          "from": 1,
+          "to": 2,
+          "text": "2：检查锁定窗口",
+          "kind": "sync"
+        },
+        {
+          "from": 2,
+          "to": 1,
+          "text": "3：返回锁定状态",
+          "kind": "return"
+        },
+        {
+          "from": 1,
+          "to": 3,
+          "text": "4：核验口令哈希",
+          "kind": "sync"
+        },
+        {
+          "from": 3,
+          "to": 1,
+          "text": "5：返回核验结果",
+          "kind": "return"
+        },
+        {
+          "from": 1,
+          "to": 4,
+          "text": "6：写入会话哈希与过期时间",
+          "kind": "sync"
+        },
+        {
+          "from": 4,
+          "to": 1,
+          "text": "7：返回会话已创建",
+          "kind": "return"
+        },
+        {
+          "from": 1,
+          "to": 0,
+          "text": "8：返回令牌、过期时间与用户资料",
+          "kind": "return"
+        }
+      ]
+    },
+    {
+      "fig": "图4-4",
+      "title": "数据驾驶舱模块时序图",
+      "objects": [
+        ":驾驶舱页",
+        ":驾驶舱接口",
+        ":权限校验",
+        ":统计数据"
+      ],
+      "messages": [
+        {
+          "from": 0,
+          "to": 1,
+          "text": "1：按社区与天数请求总览与各面板",
+          "kind": "sync"
+        },
+        {
+          "from": 1,
+          "to": 2,
+          "text": "2：校验登录态、模块权限与社区范围",
+          "kind": "sync"
+        },
+        {
+          "from": 2,
+          "to": 1,
+          "text": "3：返回鉴权结果",
+          "kind": "return"
+        },
+        {
+          "from": 1,
+          "to": 3,
+          "text": "4：并行读取统计数据",
+          "kind": "sync"
+        },
+        {
+          "from": 3,
+          "to": 1,
+          "text": "5：返回各面板数据",
+          "kind": "return"
+        },
+        {
+          "from": 1,
+          "to": 0,
+          "text": "6：返回总览与面板结果",
+          "kind": "return"
+        },
+        {
+          "from": 0,
+          "to": 1,
+          "text": "7：切换社区/天数后重新请求",
+          "kind": "sync"
+        },
+        {
+          "from": 1,
+          "to": 0,
+          "text": "8：返回刷新后的面板数据",
+          "kind": "return"
+        }
+      ]
+    },
+    {
+      "fig": "图4-7",
+      "title": "健康指标分析模块时序图",
+      "objects": [
+        ":健康分析页",
+        ":健康接口",
+        ":日统计与档案",
+        ":随访个案"
+      ],
+      "messages": [
+        {
+          "from": 0,
+          "to": 1,
+          "text": "1：请求总览、趋势、画像与异常列表",
+          "kind": "sync"
+        },
+        {
+          "from": 1,
+          "to": 2,
+          "text": "2：读取日统计、档案与异常明细",
+          "kind": "sync"
+        },
+        {
+          "from": 2,
+          "to": 1,
+          "text": "3：返回查询结果",
+          "kind": "return"
+        },
+        {
+          "from": 1,
+          "to": 0,
+          "text": "4：返回各面板数据",
+          "kind": "return"
+        },
+        {
+          "from": 0,
+          "to": 1,
+          "text": "5：提交随访动作与说明",
+          "kind": "sync"
+        },
+        {
+          "from": 1,
+          "to": 3,
+          "text": "6：锁定个案并校验状态迁移",
+          "kind": "sync"
+        },
+        {
+          "from": 3,
+          "to": 1,
+          "text": "7：写入操作记录并更新状态",
+          "kind": "return"
+        },
+        {
+          "from": 1,
+          "to": 0,
+          "text": "8：返回办理结果",
+          "kind": "return"
+        }
+      ]
+    },
+    {
+      "fig": "图4-10",
+      "title": "服务工单办理模块时序图",
+      "objects": [
+        ":工单页",
+        ":工单接口",
+        ":服务工单",
+        ":工单操作记录"
+      ],
+      "messages": [
+        {
+          "from": 0,
+          "to": 1,
+          "text": "1：装载汇总、趋势与工单列表",
+          "kind": "sync"
+        },
+        {
+          "from": 1,
+          "to": 2,
+          "text": "2：查询工单与统计",
+          "kind": "sync"
+        },
+        {
+          "from": 2,
+          "to": 1,
+          "text": "3：返回列表与统计",
+          "kind": "return"
+        },
+        {
+          "from": 1,
+          "to": 0,
+          "text": "4：返回页面数据",
+          "kind": "return"
+        },
+        {
+          "from": 0,
+          "to": 1,
+          "text": "5：提交新建或流转动作",
+          "kind": "sync"
+        },
+        {
+          "from": 1,
+          "to": 2,
+          "text": "6：锁定工单并校验迁移白名单",
+          "kind": "sync"
+        },
+        {
+          "from": 1,
+          "to": 3,
+          "text": "7：写入操作记录并更新主表",
+          "kind": "sync"
+        },
+        {
+          "from": 3,
+          "to": 1,
+          "text": "8：返回落库结果",
+          "kind": "return"
+        },
+        {
+          "from": 1,
+          "to": 0,
+          "text": "9：返回办理结果",
+          "kind": "return"
+        }
+      ]
+    },
+    {
+      "fig": "图4-13",
+      "title": "紧急事件监测模块时序图",
+      "objects": [
+        ":事件监测页",
+        ":事件接口",
+        ":紧急事件",
+        ":通知送达"
+      ],
+      "messages": [
+        {
+          "from": 0,
+          "to": 1,
+          "text": "1：请求总览、分布与事件列表",
+          "kind": "sync"
+        },
+        {
+          "from": 1,
+          "to": 2,
+          "text": "2：查询事件台账与统计",
+          "kind": "sync"
+        },
+        {
+          "from": 2,
+          "to": 1,
+          "text": "3：返回事件数据",
+          "kind": "return"
+        },
+        {
+          "from": 1,
+          "to": 0,
+          "text": "4：返回页面数据",
+          "kind": "return"
+        },
+        {
+          "from": 0,
+          "to": 1,
+          "text": "5：提交接警/派单/结案等动作",
+          "kind": "sync"
+        },
+        {
+          "from": 1,
+          "to": 2,
+          "text": "6：锁定事件并校验迁移与派单对象",
+          "kind": "sync"
+        },
+        {
+          "from": 2,
+          "to": 1,
+          "text": "7：回写阶段时间与操作记录",
+          "kind": "return"
+        },
+        {
+          "from": 1,
+          "to": 3,
+          "text": "8：超时升级时写入通知送达",
+          "kind": "sync"
+        },
+        {
+          "from": 3,
+          "to": 1,
+          "text": "9：返回通知结果",
+          "kind": "return"
+        },
+        {
+          "from": 1,
+          "to": 0,
+          "text": "10：返回办理结果",
+          "kind": "return"
+        }
+      ]
+    },
+    {
+      "fig": "图4-16",
+      "title": "人员分布分析模块时序图",
+      "objects": [
+        ":人员分析页",
+        ":人员接口",
+        ":权限与字段策略",
+        ":服务人员"
+      ],
+      "messages": [
+        {
+          "from": 0,
+          "to": 1,
+          "text": "1：请求总览、构成、负荷与人员列表",
+          "kind": "sync"
+        },
+        {
+          "from": 1,
+          "to": 2,
+          "text": "2：校验人员模块权限与社区范围",
+          "kind": "sync"
+        },
+        {
+          "from": 2,
+          "to": 1,
+          "text": "3：返回鉴权与裁剪规则",
+          "kind": "return"
+        },
+        {
+          "from": 1,
+          "to": 3,
+          "text": "4：读取人员统计与列表",
+          "kind": "sync"
+        },
+        {
+          "from": 3,
+          "to": 1,
+          "text": "5：返回统计与列表",
+          "kind": "return"
+        },
+        {
+          "from": 1,
+          "to": 0,
+          "text": "6：返回面板与列表数据",
+          "kind": "return"
+        }
+      ]
+    },
+    {
+      "fig": "图4-19",
+      "title": "老人档案查询模块时序图",
+      "objects": [
+        ":档案页",
+        ":档案接口",
+        ":老人档案",
+        ":字段策略"
+      ],
+      "messages": [
+        {
+          "from": 0,
+          "to": 1,
+          "text": "1：请求统计与档案列表",
+          "kind": "sync"
+        },
+        {
+          "from": 1,
+          "to": 2,
+          "text": "2：按社区汇总并查询列表",
+          "kind": "sync"
+        },
+        {
+          "from": 2,
+          "to": 1,
+          "text": "3：返回统计与列表",
+          "kind": "return"
+        },
+        {
+          "from": 1,
+          "to": 0,
+          "text": "4：返回页面数据",
+          "kind": "return"
+        },
+        {
+          "from": 0,
+          "to": 1,
+          "text": "5：按姓名/社区过滤或打开详情",
+          "kind": "sync"
+        },
+        {
+          "from": 1,
+          "to": 3,
+          "text": "6：按字段策略裁剪不可见字段",
+          "kind": "sync"
+        },
+        {
+          "from": 3,
+          "to": 1,
+          "text": "7：返回允许输出的属性",
+          "kind": "return"
+        },
+        {
+          "from": 1,
+          "to": 0,
+          "text": "8：返回过滤列表或详情",
+          "kind": "return"
+        }
+      ]
+    },
+    {
+      "fig": "图4-22",
+      "title": "社区账号管理模块时序图",
+      "objects": [
+        ":账号治理页",
+        ":账号管理接口",
+        ":系统用户",
+        ":审计日志"
+      ],
+      "messages": [
+        {
+          "from": 0,
+          "to": 1,
+          "text": "1：请求账号列表",
+          "kind": "sync"
+        },
+        {
+          "from": 1,
+          "to": 2,
+          "text": "2：查询账号",
+          "kind": "sync"
+        },
+        {
+          "from": 2,
+          "to": 1,
+          "text": "3：返回账号列表",
+          "kind": "return"
+        },
+        {
+          "from": 1,
+          "to": 0,
+          "text": "4：返回列表",
+          "kind": "return"
+        },
+        {
+          "from": 0,
+          "to": 1,
+          "text": "5：提交启停/重置口令/模块授权",
+          "kind": "sync"
+        },
+        {
+          "from": 1,
+          "to": 2,
+          "text": "6：确认管理员身份并更新账号",
+          "kind": "sync"
+        },
+        {
+          "from": 1,
+          "to": 3,
+          "text": "7：写入审计日志",
+          "kind": "sync"
+        },
+        {
+          "from": 3,
+          "to": 1,
+          "text": "8：返回审计结果",
+          "kind": "return"
+        },
+        {
+          "from": 1,
+          "to": 0,
+          "text": "9：返回操作结果并刷新列表",
+          "kind": "return"
+        }
+      ]
+    }
+  ],
+  "flows": [
+    {
+      "fig": "图4-2",
+      "title": "用户登录模块流程图",
+      "nodes": [
+        {
+          "id": "s",
+          "kind": "start",
+          "text": "开始"
+        },
+        {
+          "id": "io1",
+          "kind": "io",
+          "text": "输入账号与口令"
+        },
+        {
+          "id": "d1",
+          "kind": "decision",
+          "text": "提交内容完整?"
+        },
+        {
+          "id": "p1",
+          "kind": "process",
+          "text": "提示补全并返回"
+        },
+        {
+          "id": "d2",
+          "kind": "decision",
+          "text": "处于锁定窗口?"
+        },
+        {
+          "id": "p2",
+          "kind": "process",
+          "text": "返回锁定提示"
+        },
+        {
+          "id": "d3",
+          "kind": "decision",
+          "text": "账号已启用?"
+        },
+        {
+          "id": "p3",
+          "kind": "process",
+          "text": "拒绝并结束"
+        },
+        {
+          "id": "d4",
+          "kind": "decision",
+          "text": "口令哈希匹配?"
+        },
+        {
+          "id": "p4",
+          "kind": "process",
+          "text": "累计失败次数"
+        },
+        {
+          "id": "d5",
+          "kind": "decision",
+          "text": "达到锁定规则?"
+        },
+        {
+          "id": "p5",
+          "kind": "process",
+          "text": "写入锁定截止时间"
+        },
+        {
+          "id": "p6",
+          "kind": "process",
+          "text": "创建会话并返回资料"
+        },
+        {
+          "id": "e",
+          "kind": "end",
+          "text": "结束"
+        }
+      ],
+      "edges": [
+        [
+          "s",
+          "io1"
+        ],
+        [
+          "io1",
+          "d1"
+        ],
+        [
+          "d1",
+          "p1",
+          "否"
+        ],
+        [
+          "d1",
+          "d2",
+          "是"
+        ],
+        [
+          "p1",
+          "e"
+        ],
+        [
+          "d2",
+          "p2",
+          "是"
+        ],
+        [
+          "d2",
+          "d3",
+          "否"
+        ],
+        [
+          "p2",
+          "e"
+        ],
+        [
+          "d3",
+          "p3",
+          "否"
+        ],
+        [
+          "d3",
+          "d4",
+          "是"
+        ],
+        [
+          "p3",
+          "e"
+        ],
+        [
+          "d4",
+          "p6",
+          "是"
+        ],
+        [
+          "d4",
+          "p4",
+          "否"
+        ],
+        [
+          "p6",
+          "e"
+        ],
+        [
+          "p4",
+          "d5"
+        ],
+        [
+          "d5",
+          "p5",
+          "是"
+        ],
+        [
+          "d5",
+          "e",
+          "否"
+        ],
+        [
+          "p5",
+          "e"
+        ]
+      ],
+      "spine": [
+        "s",
+        "io1",
+        "d1",
+        "d2",
+        "d3",
+        "d4",
+        "p6",
+        "e"
+      ]
+    },
+    {
+      "fig": "图4-5",
+      "title": "数据驾驶舱模块流程图",
+      "nodes": [
+        {
+          "id": "s",
+          "kind": "start",
+          "text": "开始"
+        },
+        {
+          "id": "d1",
+          "kind": "decision",
+          "text": "已登录且有驾驶舱权限?"
+        },
+        {
+          "id": "p1",
+          "kind": "process",
+          "text": "拒绝访问"
+        },
+        {
+          "id": "io1",
+          "kind": "io",
+          "text": "读取社区与天数条件"
+        },
+        {
+          "id": "p2",
+          "kind": "process",
+          "text": "并行查询各统计面板"
+        },
+        {
+          "id": "d2",
+          "kind": "decision",
+          "text": "某面板失败?"
+        },
+        {
+          "id": "p3",
+          "kind": "process",
+          "text": "保留成功面板并允许重试"
+        },
+        {
+          "id": "p4",
+          "kind": "process",
+          "text": "汇总展示全部面板"
+        },
+        {
+          "id": "d3",
+          "kind": "decision",
+          "text": "筛选条件变更?"
+        },
+        {
+          "id": "p5",
+          "kind": "process",
+          "text": "按新条件重新装载"
+        },
+        {
+          "id": "e",
+          "kind": "end",
+          "text": "结束"
+        }
+      ],
+      "edges": [
+        [
+          "s",
+          "d1"
+        ],
+        [
+          "d1",
+          "p1",
+          "否"
+        ],
+        [
+          "d1",
+          "io1",
+          "是"
+        ],
+        [
+          "p1",
+          "e"
+        ],
+        [
+          "io1",
+          "p2"
+        ],
+        [
+          "p2",
+          "d2"
+        ],
+        [
+          "d2",
+          "p3",
+          "是"
+        ],
+        [
+          "d2",
+          "p4",
+          "否"
+        ],
+        [
+          "p3",
+          "d3"
+        ],
+        [
+          "p4",
+          "d3"
+        ],
+        [
+          "d3",
+          "p5",
+          "是"
+        ],
+        [
+          "d3",
+          "e",
+          "否"
+        ],
+        [
+          "p5",
+          "e"
+        ]
+      ],
+      "spine": [
+        "s",
+        "d1",
+        "io1",
+        "p2",
+        "d2",
+        "p4",
+        "d3",
+        "e"
+      ]
+    },
+    {
+      "fig": "图4-8",
+      "title": "健康指标分析模块流程图",
+      "nodes": [
+        {
+          "id": "s",
+          "kind": "start",
+          "text": "开始"
+        },
+        {
+          "id": "d1",
+          "kind": "decision",
+          "text": "权限与社区范围通过?"
+        },
+        {
+          "id": "p1",
+          "kind": "process",
+          "text": "拒绝访问"
+        },
+        {
+          "id": "p2",
+          "kind": "process",
+          "text": "并行装载统计面板"
+        },
+        {
+          "id": "io1",
+          "kind": "io",
+          "text": "打开异常记录"
+        },
+        {
+          "id": "p3",
+          "kind": "process",
+          "text": "按随访状态给出可用动作"
+        },
+        {
+          "id": "io2",
+          "kind": "io",
+          "text": "提交动作与说明"
+        },
+        {
+          "id": "d2",
+          "kind": "decision",
+          "text": "必填项与迁移合法?"
+        },
+        {
+          "id": "p4",
+          "kind": "process",
+          "text": "提示原因并保持原状态"
+        },
+        {
+          "id": "p5",
+          "kind": "process",
+          "text": "更新状态并写操作记录"
+        },
+        {
+          "id": "d3",
+          "kind": "decision",
+          "text": "并发冲突?"
+        },
+        {
+          "id": "p6",
+          "kind": "process",
+          "text": "提示刷新后重试"
+        },
+        {
+          "id": "e",
+          "kind": "end",
+          "text": "结束"
+        }
+      ],
+      "edges": [
+        [
+          "s",
+          "d1"
+        ],
+        [
+          "d1",
+          "p1",
+          "否"
+        ],
+        [
+          "d1",
+          "p2",
+          "是"
+        ],
+        [
+          "p1",
+          "e"
+        ],
+        [
+          "p2",
+          "io1"
+        ],
+        [
+          "io1",
+          "p3"
+        ],
+        [
+          "p3",
+          "io2"
+        ],
+        [
+          "io2",
+          "d2"
+        ],
+        [
+          "d2",
+          "p4",
+          "否"
+        ],
+        [
+          "d2",
+          "p5",
+          "是"
+        ],
+        [
+          "p4",
+          "e"
+        ],
+        [
+          "p5",
+          "d3"
+        ],
+        [
+          "d3",
+          "p6",
+          "是"
+        ],
+        [
+          "d3",
+          "e",
+          "否"
+        ],
+        [
+          "p6",
+          "e"
+        ]
+      ],
+      "spine": [
+        "s",
+        "d1",
+        "p2",
+        "io1",
+        "p3",
+        "io2",
+        "d2",
+        "p5",
+        "d3",
+        "e"
+      ]
+    },
+    {
+      "fig": "图4-11",
+      "title": "服务工单办理模块流程图",
+      "nodes": [
+        {
+          "id": "s",
+          "kind": "start",
+          "text": "开始"
+        },
+        {
+          "id": "d0",
+          "kind": "decision",
+          "text": "新建还是流转?"
+        },
+        {
+          "id": "d1",
+          "kind": "decision",
+          "text": "老人/社区/必填项完整?"
+        },
+        {
+          "id": "p1",
+          "kind": "process",
+          "text": "提示补全"
+        },
+        {
+          "id": "p2",
+          "kind": "process",
+          "text": "按幂等键创建工单"
+        },
+        {
+          "id": "p3",
+          "kind": "process",
+          "text": "读取当前状态"
+        },
+        {
+          "id": "d2",
+          "kind": "decision",
+          "text": "动作是否允许?"
+        },
+        {
+          "id": "d3",
+          "kind": "decision",
+          "text": "派单且人员可用?"
+        },
+        {
+          "id": "p4",
+          "kind": "process",
+          "text": "返回非法或冲突错误"
+        },
+        {
+          "id": "p5",
+          "kind": "process",
+          "text": "事务更新工单并追加记录"
+        },
+        {
+          "id": "e",
+          "kind": "end",
+          "text": "结束"
+        }
+      ],
+      "edges": [
+        [
+          "s",
+          "d0"
+        ],
+        [
+          "d0",
+          "d1",
+          "新建"
+        ],
+        [
+          "d0",
+          "p3",
+          "流转"
+        ],
+        [
+          "d1",
+          "p1",
+          "否"
+        ],
+        [
+          "d1",
+          "p2",
+          "是"
+        ],
+        [
+          "p1",
+          "e"
+        ],
+        [
+          "p2",
+          "e"
+        ],
+        [
+          "p3",
+          "d2"
+        ],
+        [
+          "d2",
+          "p4",
+          "否"
+        ],
+        [
+          "d2",
+          "d3",
+          "是"
+        ],
+        [
+          "d3",
+          "p4",
+          "否"
+        ],
+        [
+          "d3",
+          "p5",
+          "是"
+        ],
+        [
+          "p4",
+          "e"
+        ],
+        [
+          "p5",
+          "e"
+        ]
+      ],
+      "spine": [
+        "s",
+        "d0",
+        "p3",
+        "d2",
+        "d3",
+        "p5",
+        "e"
+      ]
+    },
+    {
+      "fig": "图4-14",
+      "title": "紧急事件监测模块流程图",
+      "nodes": [
+        {
+          "id": "s",
+          "kind": "start",
+          "text": "开始"
+        },
+        {
+          "id": "p1",
+          "kind": "process",
+          "text": "展示事件台账并计算是否超时"
+        },
+        {
+          "id": "io1",
+          "kind": "io",
+          "text": "选择处置动作"
+        },
+        {
+          "id": "d1",
+          "kind": "decision",
+          "text": "状态允许该动作?"
+        },
+        {
+          "id": "d2",
+          "kind": "decision",
+          "text": "派单对象合格?"
+        },
+        {
+          "id": "p2",
+          "kind": "process",
+          "text": "拒绝并提示"
+        },
+        {
+          "id": "d3",
+          "kind": "decision",
+          "text": "误报或重复?"
+        },
+        {
+          "id": "p3",
+          "kind": "process",
+          "text": "进入相应结束状态"
+        },
+        {
+          "id": "p4",
+          "kind": "process",
+          "text": "更新阶段时间并追加记录"
+        },
+        {
+          "id": "d4",
+          "kind": "decision",
+          "text": "已超时需升级?"
+        },
+        {
+          "id": "p5",
+          "kind": "process",
+          "text": "发起通知并待管理员确认"
+        },
+        {
+          "id": "e",
+          "kind": "end",
+          "text": "结束"
+        }
+      ],
+      "edges": [
+        [
+          "s",
+          "p1"
+        ],
+        [
+          "p1",
+          "io1"
+        ],
+        [
+          "io1",
+          "d1"
+        ],
+        [
+          "d1",
+          "p2",
+          "否"
+        ],
+        [
+          "d1",
+          "d2",
+          "是"
+        ],
+        [
+          "p2",
+          "e"
+        ],
+        [
+          "d2",
+          "p2",
+          "否"
+        ],
+        [
+          "d2",
+          "d3",
+          "是"
+        ],
+        [
+          "d3",
+          "p3",
+          "是"
+        ],
+        [
+          "d3",
+          "p4",
+          "否"
+        ],
+        [
+          "p3",
+          "e"
+        ],
+        [
+          "p4",
+          "d4"
+        ],
+        [
+          "d4",
+          "p5",
+          "是"
+        ],
+        [
+          "d4",
+          "e",
+          "否"
+        ],
+        [
+          "p5",
+          "e"
+        ]
+      ],
+      "spine": [
+        "s",
+        "p1",
+        "io1",
+        "d1",
+        "d2",
+        "d3",
+        "p4",
+        "d4",
+        "e"
+      ]
+    },
+    {
+      "fig": "图4-17",
+      "title": "人员分布分析模块流程图",
+      "nodes": [
+        {
+          "id": "s",
+          "kind": "start",
+          "text": "开始"
+        },
+        {
+          "id": "d1",
+          "kind": "decision",
+          "text": "登录且有人员模块权限?"
+        },
+        {
+          "id": "p1",
+          "kind": "process",
+          "text": "拒绝访问"
+        },
+        {
+          "id": "d2",
+          "kind": "decision",
+          "text": "社区在授权范围?"
+        },
+        {
+          "id": "p2",
+          "kind": "process",
+          "text": "拒绝越权社区"
+        },
+        {
+          "id": "p3",
+          "kind": "process",
+          "text": "装载指标卡片与分布图"
+        },
+        {
+          "id": "p4",
+          "kind": "process",
+          "text": "装载响应、负荷、技能与列表"
+        },
+        {
+          "id": "d3",
+          "kind": "decision",
+          "text": "单图失败?"
+        },
+        {
+          "id": "p5",
+          "kind": "process",
+          "text": "保留其他面板"
+        },
+        {
+          "id": "e",
+          "kind": "end",
+          "text": "结束"
+        }
+      ],
+      "edges": [
+        [
+          "s",
+          "d1"
+        ],
+        [
+          "d1",
+          "p1",
+          "否"
+        ],
+        [
+          "d1",
+          "d2",
+          "是"
+        ],
+        [
+          "p1",
+          "e"
+        ],
+        [
+          "d2",
+          "p2",
+          "否"
+        ],
+        [
+          "d2",
+          "p3",
+          "是"
+        ],
+        [
+          "p2",
+          "e"
+        ],
+        [
+          "p3",
+          "p4"
+        ],
+        [
+          "p4",
+          "d3"
+        ],
+        [
+          "d3",
+          "p5",
+          "是"
+        ],
+        [
+          "d3",
+          "e",
+          "否"
+        ],
+        [
+          "p5",
+          "e"
+        ]
+      ],
+      "spine": [
+        "s",
+        "d1",
+        "d2",
+        "p3",
+        "p4",
+        "d3",
+        "e"
+      ]
+    },
+    {
+      "fig": "图4-20",
+      "title": "老人档案查询模块流程图",
+      "nodes": [
+        {
+          "id": "s",
+          "kind": "start",
+          "text": "开始"
+        },
+        {
+          "id": "d1",
+          "kind": "decision",
+          "text": "档案权限与社区范围通过?"
+        },
+        {
+          "id": "p1",
+          "kind": "process",
+          "text": "拒绝访问"
+        },
+        {
+          "id": "p2",
+          "kind": "process",
+          "text": "获取统计与列表"
+        },
+        {
+          "id": "d2",
+          "kind": "decision",
+          "text": "输入姓名或选择社区?"
+        },
+        {
+          "id": "p3",
+          "kind": "process",
+          "text": "仅过滤列表"
+        },
+        {
+          "id": "d3",
+          "kind": "decision",
+          "text": "打开详情?"
+        },
+        {
+          "id": "d4",
+          "kind": "decision",
+          "text": "对象在授权范围?"
+        },
+        {
+          "id": "p4",
+          "kind": "process",
+          "text": "越权拒绝"
+        },
+        {
+          "id": "p5",
+          "kind": "process",
+          "text": "按字段策略输出允许属性"
+        },
+        {
+          "id": "e",
+          "kind": "end",
+          "text": "结束"
+        }
+      ],
+      "edges": [
+        [
+          "s",
+          "d1"
+        ],
+        [
+          "d1",
+          "p1",
+          "否"
+        ],
+        [
+          "d1",
+          "p2",
+          "是"
+        ],
+        [
+          "p1",
+          "e"
+        ],
+        [
+          "p2",
+          "d2"
+        ],
+        [
+          "d2",
+          "p3",
+          "是"
+        ],
+        [
+          "d2",
+          "d3",
+          "否"
+        ],
+        [
+          "p3",
+          "d3"
+        ],
+        [
+          "d3",
+          "d4",
+          "是"
+        ],
+        [
+          "d3",
+          "e",
+          "否"
+        ],
+        [
+          "d4",
+          "p4",
+          "否"
+        ],
+        [
+          "d4",
+          "p5",
+          "是"
+        ],
+        [
+          "p4",
+          "e"
+        ],
+        [
+          "p5",
+          "e"
+        ]
+      ],
+      "spine": [
+        "s",
+        "d1",
+        "p2",
+        "d2",
+        "d3",
+        "d4",
+        "p5",
+        "e"
+      ]
+    },
+    {
+      "fig": "图4-23",
+      "title": "社区账号管理模块流程图",
+      "nodes": [
+        {
+          "id": "s",
+          "kind": "start",
+          "text": "开始"
+        },
+        {
+          "id": "d1",
+          "kind": "decision",
+          "text": "当前用户是社区管理员?"
+        },
+        {
+          "id": "p1",
+          "kind": "process",
+          "text": "个人账号访问被拒绝"
+        },
+        {
+          "id": "p2",
+          "kind": "process",
+          "text": "列出账号"
+        },
+        {
+          "id": "io1",
+          "kind": "io",
+          "text": "选择启停/重置口令/模块授权"
+        },
+        {
+          "id": "d2",
+          "kind": "decision",
+          "text": "确认变更?"
+        },
+        {
+          "id": "p3",
+          "kind": "process",
+          "text": "取消操作"
+        },
+        {
+          "id": "d3",
+          "kind": "decision",
+          "text": "目标账号合法?"
+        },
+        {
+          "id": "p4",
+          "kind": "process",
+          "text": "提示目标无效"
+        },
+        {
+          "id": "p5",
+          "kind": "process",
+          "text": "落库并记录审计"
+        },
+        {
+          "id": "e",
+          "kind": "end",
+          "text": "结束"
+        }
+      ],
+      "edges": [
+        [
+          "s",
+          "d1"
+        ],
+        [
+          "d1",
+          "p1",
+          "否"
+        ],
+        [
+          "d1",
+          "p2",
+          "是"
+        ],
+        [
+          "p1",
+          "e"
+        ],
+        [
+          "p2",
+          "io1"
+        ],
+        [
+          "io1",
+          "d2"
+        ],
+        [
+          "d2",
+          "p3",
+          "否"
+        ],
+        [
+          "d2",
+          "d3",
+          "是"
+        ],
+        [
+          "p3",
+          "e"
+        ],
+        [
+          "d3",
+          "p4",
+          "否"
+        ],
+        [
+          "d3",
+          "p5",
+          "是"
+        ],
+        [
+          "p4",
+          "e"
+        ],
+        [
+          "p5",
+          "e"
+        ]
+      ],
+      "spine": [
+        "s",
+        "d1",
+        "p2",
+        "io1",
+        "d2",
+        "d3",
+        "p5",
+        "e"
+      ]
+    }
+  ]
+}

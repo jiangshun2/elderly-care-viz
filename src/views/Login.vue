@@ -18,6 +18,7 @@
       <p class="eyebrow">COMMUNITY CARE PLATFORM</p>
       <h1 id="login-title">社区养老服务工作台</h1>
       <p class="intro">请使用机构分配的账号登录，数据访问范围由岗位授权决定。</p>
+      <p v-if="USE_MOCK" class="mock-note">当前为体验模式，账号与密码已预填。登录后可进入对应的演示页面。</p>
       <el-form ref="formRef" :model="form" :rules="rules" @keyup.enter="submit">
         <el-form-item prop="username">
           <el-input v-model="form.username" autocomplete="username" placeholder="账号" size="large" />
@@ -40,10 +41,11 @@
 
 <script setup>
 import { reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { login } from '@/api/modules/auth'
 import { USE_MOCK } from '@/api/request'
 import { useAppStore } from '@/stores/app'
+import { COMMUNITIES } from '@/api/mock/communities'
 import {
   disableRemember, enableRemember, getLastUsername, rememberLastUsername, setSessionAuth
 } from '@/utils/authStorage'
@@ -52,12 +54,14 @@ import heroWebp from '@/assets/illustrations/hero-login.webp'
 import heroPng from '@/assets/illustrations/hero-login.png'
 
 const router = useRouter()
+const route = useRoute()
 const store = useAppStore()
 const formRef = ref()
 const loading = ref(false)
 const error = ref('')
 const remember = ref(false)
-const form = reactive({ username: getLastUsername(), password: '' })
+const familyLogin = String(route.query.role || '') === 'family' || String(route.query.redirect || '').startsWith('/family')
+const form = reactive({ username: familyLogin ? 'daughter@demo.local' : getLastUsername(), password: USE_MOCK ? 'ElderCare@2026' : '' })
 const rules = {
   username: [{ required: true, message: '请输入账号', trigger: 'blur' }],
   password: [{ required: true, message: '请输入密码', trigger: 'blur' }]
@@ -68,6 +72,35 @@ async function submit() {
   loading.value = true
   error.value = ''
   try {
+    if (USE_MOCK) {
+      const isFamily = familyLogin || String(route.query.redirect || '').startsWith('/family')
+      const profile = isFamily
+        ? {
+            id: 'family-demo',
+            username: 'daughter@demo.local',
+            displayName: '林女士',
+            role: 'family_user',
+            roleLabel: '子女账号',
+            allCommunities: false,
+            communities: [{ id: 'C01', name: '西湖社区' }],
+            modules: ['family']
+          }
+        : {
+            id: 0,
+            username: 'demo',
+            displayName: '演示管理员',
+            role: 'community_admin',
+            roleLabel: '社区管理员',
+            allCommunities: true,
+            communities: COMMUNITIES.map(({ id, name }) => ({ id, name }))
+          }
+      setSessionAuth(isFamily ? 'mock-family-token' : 'mock-demo-token', profile)
+      sessionStorage.setItem('FAMILY_DEMO_AUTH', isFamily ? '1' : '0')
+      store.setAuthorization(profile)
+      const redirect = String(route.query.redirect || '')
+      await router.replace(redirect || (isFamily ? '/family' : '/dashboard'))
+      return
+    }
     const result = await login({
       username: form.username,
       password: form.password,
@@ -100,6 +133,7 @@ async function submit() {
 .eyebrow { margin: 26px 0 8px; color: #71819c; letter-spacing: .12em; font-size: 10px; font-weight: 700; }
 h1 { margin: 0; color: #1e2c44; font-size: 23px; }
 .intro { margin: 12px 0 26px; color: #75839a; font-size: 13px; line-height: 1.7; }
+.mock-note { margin: -10px 0 18px; padding: 9px 11px; border-radius: 9px; background: rgba(242,166,59,.12); color: #9a6200; font-size: 12px; line-height: 1.55; }
 .submit { width: 100%; margin-top: 4px; }
 .login-options { margin: -4px 0 14px; display: flex; align-items: center; justify-content: space-between; }
 .login-options :deep(.el-checkbox__label) { color: #5d6b83; font-size: 12.5px; }

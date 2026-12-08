@@ -1,5 +1,12 @@
 <template>
-  <div class="layout">
+  <div v-if="isPublicPortal" class="public-portal-layout">
+    <router-view v-slot="{ Component, route }">
+      <transition name="fade" mode="out-in">
+        <component :is="Component" :key="route.path" />
+      </transition>
+    </router-view>
+  </div>
+  <div v-else class="layout">
     <SideNav />
     <div class="layout__main">
       <TopBar @refresh="onRefresh" />
@@ -15,13 +22,16 @@
 </template>
 
 <script setup>
-import { onBeforeUnmount, onMounted } from 'vue'
+import { computed, onBeforeUnmount, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
 import SideNav from './components/SideNav.vue'
 import TopBar from './components/TopBar.vue'
 import { useAppStore } from '@/stores/app'
 import { getNotices } from '@/api/modules/overview'
 
 const store = useAppStore()
+const route = useRoute()
+const isPublicPortal = computed(() => route.path.startsWith('/portal'))
 let eventAbort
 
 function onRefresh() {
@@ -123,5 +133,10 @@ onBeforeUnmount(() => eventAbort?.abort())
     radial-gradient(1100px 380px at 88% -10%, rgba(58, 111, 240, .07), transparent 62%),
     radial-gradient(760px 300px at 4% 0%, rgba(18, 176, 164, .06), transparent 60%),
     $bg;
+}
+
+.public-portal-layout {
+  min-height: 100dvh;
+  background: $bg;
 }
 </style>

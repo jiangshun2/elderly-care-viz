@@ -106,30 +106,6 @@
       </div>
     </section>
 
-    <!-- ===== 工作台入口 ===== -->
-    <section class="section">
-      <div class="section__head">
-        <h2>机构与从业者入口</h2>
-        <p>社区管理员与个人账号登录后可使用社区工作台</p>
-      </div>
-      <div class="work-row">
-        <router-link to="/login" class="work-card">
-          <AppIcon name="shield" :size="20" />
-          <span>
-            <strong>社区工作台</strong>
-            <em>健康监测、服务工单、紧急事件、人员与档案的运营与处置</em>
-          </span>
-        </router-link>
-        <router-link to="/login" class="work-card">
-          <AppIcon name="user" :size="20" />
-          <span>
-            <strong>个人中心</strong>
-            <em>入驻申请、订单、咨询与导出申请进度</em>
-          </span>
-        </router-link>
-      </div>
-    </section>
-
     <!-- ===== 入驻合作 ===== -->
     <section class="cta">
       <figure class="cta__figure">
@@ -343,26 +319,6 @@ onMounted(async () => {
 .course-card__foot { margin-top: 4px; font-size: 12px; color: $text-2; }
 .goods-card__price { margin-top: 4px; font-size: 16px; font-weight: 700; color: $primary; }
 .goods-card__price small { font-size: 11px; font-weight: 500; color: $text-3; }
-
-/* ===== 工作台入口 ===== */
-.work-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
-.work-card {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 14px 16px;
-  border: 1px solid $border;
-  border-radius: 12px;
-  background: $panel;
-  color: $text-1;
-  text-decoration: none;
-
-  &:hover { border-color: rgba(58, 111, 240, .4); box-shadow: $shadow-sm; }
-  &:focus-visible { outline: 2px solid $primary; outline-offset: 2px; }
-}
-.work-card span { display: flex; flex-direction: column; gap: 3px; }
-.work-card strong { font-size: 13.5px; }
-.work-card em { font-style: normal; font-size: 12px; color: $text-3; }
 
 /* ===== 入驻 CTA ===== */
 .cta {

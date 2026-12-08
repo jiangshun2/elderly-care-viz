@@ -1,0 +1,21 @@
+﻿DOC=绘图1
+TEMPLATE=C:\Program Files\Microsoft Office\root\Office16\Visio Content\2052\UML_USECASE_M.VSTX
+PAGES=1
+PAGE1=页-1
+PAGE1.MASTERS_ON_DOC=4
+---- Document Masters ----
+MASTER	动态连接线	U=Dynamic connector
+MASTER	参与者	U=Actor
+MASTER	用例	U=Use Case
+MASTER	圆角矩形	U=Rounded Rectangle
+---- Documents (stencils) ----
+DOC	绘图1	Type=1	Masters=4	Full=绘图1
+DOC	UUSEME_M.vssx	Type=2	Masters=8	Full=C:\Program Files\Microsoft Office\root\Office16\Visio Content\2052\UUSEME_M.vssx
+  SHAPE	参与者	U=Actor
+  SHAPE	用例	U=Use Case
+  SHAPE	子系统	U=Subsystem
+  SHAPE	关联	U=Association
+  SHAPE	依赖关系	U=Dependency
+  SHAPE	归纳	U=Generalization
+  SHAPE	包含	U=Include
+  SHAPE	扩展	U=Extend
